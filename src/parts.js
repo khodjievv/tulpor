@@ -10,18 +10,22 @@ const sceneOf = (mv) => {
 };
 
 const DOOR = /(?:^|[^a-z])(?:door|doorpanel|doorglass)[^a-z]{0,2}(?:[a-z]+_)?(fl|fr|rl|rr|bl|br)(?:[^a-z]|$)/i;
+const DOOR0 = /(?:^|[^a-z])(fl|fr|rl|rr)_door(?:panel|glass)?(?:[^a-z]|$)/i; // side first: G-class_FL_door
+const DOOR2 = /(?:^|[^a-z])(?:door|doorpanel|doorglass)_(l|r)(?:[^a-z]|$)/i; // two-door cars
 const HOOD = /(hood|bonnet|kapot)/i;
 const TRUNK = /(tailgate|trunk|(?:^|[^a-z])boot(?:[^a-z]|$)|liftgate|bagaj)/i;
 
 function keyOf(name) {
-  const d = name.match(DOOR);
+  const d = name.match(DOOR) || name.match(DOOR0);
   if (d) return { fl: 'FL', fr: 'FR', rl: 'RL', rr: 'RR', bl: 'RL', br: 'RR' }[d[1].toLowerCase()];
+  const d2 = name.match(DOOR2);
+  if (d2) return d2[1].toLowerCase() === 'l' ? 'FL' : 'FR';
   if (HOOD.test(name)) return 'hood';
   if (TRUNK.test(name)) return 'trunk';
   return null;
 }
 
-export function setupParts(mv) {
+export function setupParts(mv, opts = {}) {
   const scene = sceneOf(mv);
   const root = scene?.target;
   if (!root) return null;
@@ -56,9 +60,43 @@ export function setupParts(mv) {
   const mid = (b) => new Vector3().addVectors(b.min, b.max).multiplyScalar(0.5);
 
   // which way is the nose: the hood sits in front, the trunk behind
+  // some models copy a left door to the right side under the same name: sort door pieces by where they really are
+  const MIRROR = { FL: 'FR', FR: 'FL', RL: 'RR', RR: 'RL' };
+  const sideOf = (o) => Math.sign(mid(boxOf([o]))[W] - center[W]) || 1;
+  for (const k of ['FL', 'FR', 'RL', 'RR']) {
+    const objs = groups[k];
+    if (!objs || objs.length < 2) continue;
+    const sides = objs.map(sideOf);
+    const main = sides.filter((v) => v > 0).length >= sides.filter((v) => v < 0).length ? 1 : -1;
+    const stray = objs.filter((o, i) => sides[i] !== main);
+    if (!stray.length) continue;
+    groups[k] = objs.filter((o, i) => sides[i] === main);
+    (groups[MIRROR[k]] ||= []).push(...stray);
+  }
+
   let front = 1;
   if (groups.hood) front = Math.sign(mid(boxOf(groups.hood))[L] - center[L]) || 1;
   else if (groups.trunk) front = -Math.sign(mid(boxOf(groups.trunk))[L] - center[L]) || 1;
+
+  // a side-hinged tailgate (G-Class) carries the spare wheel bolted to it
+  const sideTrunk = !!(opts.sideTrunk && groups.trunk);
+  if (sideTrunk) {
+    const lid = boxOf(groups.trunk);
+    const taken = new Set();
+    for (const objs of Object.values(groups)) for (const o of objs) o.traverse((c) => taken.add(c));
+    const back = front > 0 ? lid.min[L] : lid.max[L];
+    const eps = size[L] * 0.01;
+    root.traverse((o) => {
+      if (!o.isMesh || taken.has(o)) return;
+      for (let p = o.parent; p; p = p.parent) if (taken.has(p)) return;
+      const b = boxOf([o]);
+      const out = front > 0 ? b.min[L] < back - eps && b.max[L] < lid.max[L] : b.max[L] > back + eps && b.min[L] > lid.min[L];
+      if (!out || b.min.y < lid.min.y - eps || b.max.y > lid.max.y + eps || b.min[W] < lid.min[W] - eps || b.max[W] > lid.max[W] + eps) return;
+      groups.trunk.push(o);
+      o.traverse((c) => taken.add(c));
+    });
+  }
+  const rightSign = L === 'x' ? front : -front; // which way across the car is its right-hand side
 
   const parts = {};
   for (const [k, objs] of Object.entries(groups)) {
@@ -71,13 +109,18 @@ export function setupParts(mv) {
       hinge[L] = front > 0 ? b.min[L] : b.max[L];
       hinge.y = b.max.y; hinge[W] = m[W];
       axis[W] = 1; max = 50;
+    } else if (k === 'trunk' && sideTrunk) { // hinged down its right-hand edge, swings out like a door
+      hinge[L] = front > 0 ? b.min[L] : b.max[L];
+      hinge.y = m.y; hinge[W] = rightSign > 0 ? b.max[W] : b.min[W];
+      axis.y = 1; max = 85;
     } else if (k === 'trunk') { // hinged along the roof end, swings up
       hinge[L] = front > 0 ? b.max[L] : b.min[L];
       hinge.y = b.max.y; hinge[W] = m[W];
       axis[W] = 1; max = 70;
-    } else { // doors hinge at their front edge, on the outside
+    } else { // doors hinge at their front edge, on the outside (coach doors at the back edge)
       const out = Math.sign(m[W] - center[W]) || 1;
-      hinge[L] = front > 0 ? b.max[L] : b.min[L];
+      const back = opts.coach && k[0] === 'R';
+      hinge[L] = (front > 0) !== back ? b.max[L] : b.min[L];
       hinge.y = m.y; hinge[W] = out > 0 ? b.max[W] : b.min[W];
       axis.y = 1; max = 62;
     }
@@ -85,6 +128,7 @@ export function setupParts(mv) {
     const test = (sign) => {
       const q = new Quaternion().setFromAxisAngle(axis, (sign * 20 * Math.PI) / 180);
       const p = m.clone().sub(hinge).applyQuaternion(q).add(hinge);
+      if (k === 'trunk' && sideTrunk) return (p[L] - m[L]) * -front;
       return k === 'hood' || k === 'trunk' ? p.y - m.y : Math.abs(p[W] - center[W]) - Math.abs(m[W] - center[W]);
     };
     const sign = test(1) >= test(-1) ? 1 : -1;

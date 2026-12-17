@@ -1,6 +1,7 @@
 import '@google/model-viewer';
 import { cars, TABS } from './cars.js';
 import { setupParts, animatePart, projectPoints } from './parts.js';
+import { addPlates } from './plates.js';
 
 const $ = (s) => document.querySelector(s);
 const mv = $('#car');
@@ -280,9 +281,10 @@ mv.addEventListener('load', () => {
   const size = mv.getDimensions();
   const center = mv.getBoundingBoxCenter();
   box = { size, center, axis: size.x > size.z ? 'x' : 'z' };
-  try { parts = setupParts(mv); } catch (err) { parts = null; console.warn('parts', err); }
+  try { parts = setupParts(mv, { coach: !!car?.coach, sideTrunk: !!car?.sideTrunk }); } catch (err) { parts = null; console.warn('parts', err); }
   syncPartButtons();
   buildDots();
+  setTimeout(() => addPlates(mv, parts).catch((err) => console.warn('plates', err)), 60);
   ride = null;
   rideP = -1;
   rideDone = scrollY > 40; // a new car loaded further down the page waits outside until you are back at the top
@@ -322,7 +324,22 @@ mv.addEventListener('camera-change', (e) => {
   if (tour) { stopTour(); normalLimits(); }
 });
 $('#tourBtn').addEventListener('click', () => playTour());
+let spin = null;
 $('.stage').addEventListener('wheel', (e) => {
+  // a sideways two-finger swipe on a touchpad (or shift + wheel) spins the car round
+  const sideways = Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.2 || (e.shiftKey && !e.ctrlKey);
+  if (sideways && !e.ctrlKey && !e.metaKey) {
+    e.preventDefault();
+    if (locks.size || (ride && rideP > 0.02)) return;
+    stopTour();
+    const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX;
+    const now = performance.now();
+    if (!spin || now - spin.t > 300) { const o = mv.getCameraOrbit(); spin = { theta: o.theta, phi: o.phi, r: o.radius }; }
+    spin.theta -= dx * 0.006; spin.t = now;
+    mv.cameraOrbit = `${spin.theta}rad ${spin.phi}rad ${spin.r}m`;
+    document.body.classList.add('touched');
+    return;
+  }
   if (!e.ctrlKey && !e.metaKey) return;
   e.preventDefault();
   zoomBy(e.deltaY > 0 ? 1.08 : 0.93);
@@ -530,6 +547,7 @@ function endRide() {
   ride = null;
   mv.interpolationDecay = 170;
   document.body.classList.remove('in-car');
+  mv.exposure = 1.1;
   unlock('ride');
   document.body.classList.remove('riding');
   $('#sceneCap').innerHTML = '';
@@ -568,6 +586,8 @@ function onScroll() {
   if (p < 0.01) { if (ride) endRide(); return; }
   if (!ride) startRide();
   document.body.classList.toggle('in-car', p > 0.72); // the big model name only belongs outside the car
+  // cabins are dark under a roof: lift the exposure as the camera goes in, like a phone camera would
+  mv.exposure = 1.1 + 0.55 * Math.min(1, Math.max(0, (p - 0.6) / 0.3));
   if (p < 0.93) lock('ride');
   else if (prev < 0.93) settleRide(); // hold everything until the camera is really in the seat
   const [P0, P1, P2, P3] = ride;

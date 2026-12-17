@@ -549,3 +549,25 @@ body { background: var(--paper); }
 /* the open circle: smaller, and it is the mouse (no arrow or hand beside it) */
 .pc-dot { left: -6px; top: -6px; width: 12px; height: 12px; }
 .part-near, .part-near * { cursor: none !important; }
+
+/* ---------- phones and tablets ---------- */
+@media (max-width: 860px) {
+  .title { grid-template-columns: minmax(0, 1fr) auto; max-width: none; right: auto; }
+  .title h1, .title h1.long { font-size: clamp(30px, 8.4vw, 56px); white-space: normal; overflow-wrap: anywhere; }
+  .viewer { height: clamp(280px, 62vw, 560px); touch-action: pan-y; }
+  .tool { min-height: 44px; }
+}
+@media (max-width: 640px) {
+  .tool.part span { display: inline; }
+  .tools { gap: 6px; }
+  .tool.wide { padding: 0 12px; }
+}
+@media (max-width: 860px) and (orientation: landscape) {
+  .viewer { height: min(78vh, 520px); }
+}
+/* touch screens: the hint talks about fingers, not a mouse */
+.drag-hint .touch { display: none; }
+@media (hover: none), (pointer: coarse) {
+  .drag-hint .mouse { display: none; }
+  .drag-hint .touch { display: inline; }
+}
