@@ -280,7 +280,7 @@ mv.addEventListener('load', () => {
   unlock('load');
   if (wasFirst) {
     firstLoad = false;
-    if (scrollY < 40) playTour(7000); // first visit: start in the driver's seat and pull out around the car
+    // no opening film: the page opens straight on the car
     endIntro();
   }
   requestAnimationFrame(onScroll);
