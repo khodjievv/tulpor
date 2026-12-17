@@ -540,3 +540,9 @@ model-viewer {
 
 /* once the camera is inside the car, the big model name fades away */
 .in-car .mark, .inside .mark { opacity: 0; transition: opacity .5s ease; }
+
+/* edge to edge: no grey margin, no rounded card around the site */
+.page { padding: 0; }
+.frame { border-radius: 0; box-shadow: none; max-width: none; margin: 0; }
+body { background: var(--paper); }
+@media (min-width: 1181px) { .hero { height: calc(100vh / var(--z)); } }
