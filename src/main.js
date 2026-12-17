@@ -478,6 +478,7 @@ function startRide() {
 }
 function endRide() {
   ride = null;
+  document.body.classList.remove('in-car');
   unlock('ride');
   document.body.classList.remove('riding');
   $('#sceneCap').innerHTML = '';
@@ -507,6 +508,7 @@ function onScroll() {
   $('#rideBar').style.transform = `scaleY(${p})`;
   if (p < 0.01) { if (ride) endRide(); return; }
   if (!ride) startRide();
+  document.body.classList.toggle('in-car', p > 0.72); // the big model name only belongs outside the car
   if (p < 0.93) lock('ride');
   else if (prev < 0.93) lockFor('ride', 900); // let the camera settle in the seat, then you can look around
   const [P0, P1, P2, P3] = ride;

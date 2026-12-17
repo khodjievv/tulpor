@@ -537,3 +537,6 @@ model-viewer {
 
 /* the page stays as it is during the ride: no captions, no progress line */
 .scene-cap, .ride-bar { display: none !important; }
+
+/* once the camera is inside the car, the big model name fades away */
+.in-car .mark, .inside .mark { opacity: 0; transition: opacity .5s ease; }
