@@ -152,6 +152,19 @@ export function setupParts(mv) {
 }
 
 // smooth open / close
+// where points given in the model's own coordinates land on the canvas (0..1), and whether they are in view
+export function projectPoints(mv, pts) {
+  const scene = sceneOf(mv);
+  if (!scene?.target) return pts.map(() => ({ x: 0, y: 0, visible: false }));
+  const cam = scene.getCamera();
+  cam.updateMatrixWorld();
+  scene.target.updateMatrixWorld(true);
+  return pts.map((pt) => {
+    const s = scene.target.localToWorld(new Vector3(pt.x, pt.y, pt.z)).project(cam);
+    return { x: (s.x + 1) / 2, y: (1 - s.y) / 2, visible: s.z < 1 && s.z > -1 && Math.abs(s.x) < 0.95 && Math.abs(s.y) < 0.95 };
+  });
+}
+
 export function animatePart(api, key, to, ms = 1100) {
   if (!api?.has(key)) return;
   const from = api.get(key);

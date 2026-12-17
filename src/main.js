@@ -1,6 +1,6 @@
 import '@google/model-viewer';
 import { cars, TABS } from './cars.js';
-import { setupParts, animatePart } from './parts.js';
+import { setupParts, animatePart, projectPoints } from './parts.js';
 
 const $ = (s) => document.querySelector(s);
 const mv = $('#car');
@@ -142,9 +142,10 @@ function showCar(i, { scroll = false } = {}) {
 
 /* ---------- cinematic camera: from the driver's seat out to the full car, one full turn ---------- */
 const FOV = 22;
-const LIMITS = { min: 'auto 35deg 45%', max: 'auto 92deg 125%' }; // hard stop for zoom in / out
+const LIMITS = { min: 'auto 35deg 45%', max: 'auto 92deg 108%' }; // hard stop for zoom in / out
 let tour = null; // running animation frame id
 let inside = false;
+const soft = (t) => t * t * t * (t * (t * 6 - 15) + 10); // smootherstep: very gentle start and finish
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const lerp = (a, b, t) => a + (b - a) * t;
 
@@ -162,9 +163,24 @@ function cabinPoint() {
   const len = axis === 'x' ? size.x : size.z, wid = axis === 'x' ? size.z : size.x;
   return {
     x: center.x + n.x * len * 0.02 + l.x * wid * 0.17,
-    y: center.y - size.y / 2 + size.y * 0.64,
+    y: center.y - size.y / 2 + size.y * 0.72,
     z: center.z + n.z * len * 0.02 + l.z * wid * 0.17,
   };
+}
+// the four seats: where a person's eyes are in each, and where the circle sits to move there (the headrest)
+let seatKey = 'driver';
+function seatPoints() {
+  const { size, center, axis } = box;
+  const n = nose(), l = leftOf(n);
+  const len = axis === 'x' ? size.x : size.z, wid = axis === 'x' ? size.z : size.x;
+  const eyeY = center.y - size.y / 2 + size.y * 0.72;
+  const at = (fwd, side) => ({ x: center.x + n.x * len * fwd + l.x * wid * side, y: eyeY, z: center.z + n.z * len * fwd + l.z * wid * side });
+  return [
+    { key: 'driver', eye: at(0.02, 0.17) },
+    { key: 'passenger', eye: at(0.02, -0.17) },
+    { key: 'rearL', eye: at(-0.24, 0.18) },
+    { key: 'rearR', eye: at(-0.24, -0.18) },
+  ].map((q) => ({ ...q, head: { ...q.eye, y: eyeY - size.y * 0.1 } }));
 }
 // a camera distance that is "inside" whatever units the model uses (some cars are in centimetres)
 const tiny = () => Math.max(box.size.x, box.size.z) * 0.004;
@@ -249,7 +265,7 @@ function exitInside(goBack = true) {
 
 /* ---------- zoom ---------- */
 // zoom is measured against the tab's normal framing and kept between 60% and 135% of it
-const ZOOM_MIN = 0.6, ZOOM_MAX = 1.35;
+const ZOOM_MIN = 0.6, ZOOM_MAX = 1.12; // zooming out only goes a little past the normal view
 let zoomLevel = 1;
 function zoomBy(f) {
   if (locks.size) return;
@@ -269,6 +285,7 @@ mv.addEventListener('load', () => {
   buildDots();
   ride = null;
   rideP = -1;
+  rideDone = scrollY > 40; // a new car loaded further down the page waits outside until you are back at the top
   document.body.classList.remove('riding');
   stopTour();
   if (inside) exitInside(false);
@@ -391,7 +408,8 @@ function setNear(d) {
 }
 $('.stage').addEventListener('pointermove', (e) => {
   cur.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
-  if (e.pointerType !== 'mouse' || ride || locks.size) { setNear(null); return; }
+  if (e.pointerType !== 'mouse' || locks.size) { setNear(null); return; }
+  if (ride) { setNear(seated() ? nearestSeat(e) : null); return; }
   let best = null, bestD = 70;
   for (const d of dots) {
     if (!d.classList.contains('vis')) continue;
@@ -402,12 +420,39 @@ $('.stage').addEventListener('pointermove', (e) => {
   setNear(best);
 });
 $('.stage').addEventListener('pointerleave', () => setNear(null));
+// in the car: the other seats work like the doors; the circle appears on a seat, one press moves you there
+const seated = () => ride && rideP >= 0.93 && box;
+const seatTargets = new Map();
+function nearestSeat(e) {
+  const all = seatPoints().filter((q) => q.key !== seatKey);
+  const r = mv.getBoundingClientRect();
+  let best = null, bestD = 90;
+  projectPoints(mv, all.map((q) => q.head)).forEach((s, i) => {
+    if (!s.visible) return;
+    const dist = Math.hypot(e.clientX - (r.left + s.x * r.width), e.clientY - (r.top + s.y * r.height));
+    if (dist < bestD) { bestD = dist; best = all[i].key; }
+  });
+  if (!best) return null;
+  if (!seatTargets.has(best)) seatTargets.set(best, { seat: best });
+  return seatTargets.get(best);
+}
+function goSeat(key) {
+  const q = seatPoints().find((s) => s.key === key);
+  if (!q || !ride) return;
+  seatKey = key;
+  ride[3] = { ...ride[3], t: q.eye }; // scrolling keeps you in this seat
+  const o = mv.getCameraOrbit();
+  mv.cameraTarget = `${q.eye.x}m ${q.eye.y}m ${q.eye.z}m`;
+  mv.cameraOrbit = `${forwardTheta()}deg ${(o.phi * 180) / Math.PI}deg ${tiny()}m`; // sit down facing forward
+  lockFor('seat', 1400);
+}
 // one press on the circle opens (or closes) the part
 $('.stage').addEventListener('pointerdown', (e) => {
   if (!nearDot || e.button !== 0 || locks.size) return;
   e.stopPropagation(); // don't spin the car
   e.preventDefault();
-  toggleDot(nearDot);
+  if (nearDot.seat) goSeat(nearDot.seat);
+  else toggleDot(nearDot);
   cur.classList.remove('pop'); void cur.offsetWidth; cur.classList.add('pop');
   setTimeout(() => cur.classList.remove('pop'), 400);
   setNear(null);
@@ -460,8 +505,10 @@ let doorT = performance.now();
     if (Math.abs(goal - cur) > 0.0005) parts.set(key, cur + (goal - cur) * k);
   }
 })();
+let rideDone = false;
 function startRide() {
   driverDoor = null;
+  seatKey = 'driver';
   for (const key in doorGoal) delete doorGoal[key];
   stopTour();
   if (inside) exitInside(false);
@@ -476,10 +523,12 @@ function startRide() {
     { t: seat, th: forwardTheta(), ph: 87, r: tiny(), fov: 72 },
   ];
   looseLimits();
+  mv.interpolationDecay = 260; // the camera trails the scroll a little, so the ride stays smooth
   document.body.classList.add('riding');
 }
 function endRide() {
   ride = null;
+  mv.interpolationDecay = 170;
   document.body.classList.remove('in-car');
   unlock('ride');
   document.body.classList.remove('riding');
@@ -504,6 +553,14 @@ function onScroll() {
   const span = box2.height - innerHeight; // on-screen pixels, so page zoom does not matter
   if (span <= 0) return;
   const p = clamp01(-box2.top / span);
+  // scrolled on past the showroom: put the car back exactly as it was; coming back up, it stays that way
+  // until the visitor is back at the very top, and the ride can play again
+  if (-box2.top > span + innerHeight * 0.2) {
+    if (!locks.has('ride')) { if (ride) endRide(); rideDone = true; }
+    return;
+  }
+  if (p < 0.01) rideDone = false;
+  if (rideDone) return;
   if (Math.abs(p - rideP) < 0.0005) return;
   const prev = rideP;
   rideP = p;
@@ -518,7 +575,7 @@ function onScroll() {
   const q = p < 0.36 ? { ...P0, th: P0.th + 360 * ease(p / 0.36), ph: lerp(P0.ph, 74, Math.sin((Math.PI * p) / 0.36) * 0.6) } // one slow full turn
     : p < 0.56 ? mixPose(spun, P1, ease((p - 0.36) / 0.2)) // swing to the driver's side while all doors open
     : p < 0.74 ? mixPose(P1, P2, ease((p - 0.56) / 0.18)) // walk up to the open door
-    : p < 0.93 ? mixPose(P2, P3, ease((p - 0.74) / 0.19)) // glide in through the door, onto the seat
+    : p < 0.93 ? mixPose(P2, P3, soft((p - 0.74) / 0.19)) // glide in through the door, onto the seat
     : P3;
   mv.cameraTarget = `${q.t.x}m ${q.t.y}m ${q.t.z}m`;
   if (p < 0.93 || prev < 0.93) mv.cameraOrbit = `${q.th}deg ${q.ph}deg ${q.r}m`;
@@ -526,10 +583,15 @@ function onScroll() {
   if (parts?.has('doors')) {
     // the three other doors open while the camera swings round; the driver's door opens slowly
     // as you walk up to it and slide onto the seat
-    if (!driverDoor && p > 0.45) driverDoor = ['FL', 'FR'].filter((k) => parts.has(k)).sort((a, b) => parts.distance(a) - parts.distance(b))[0] || 'FL';
+    if (!driverDoor && p > 0.4) {
+      // the front door on the seat's side (the side the camera walks up to)
+      const l = leftOf(nose());
+      const side = parts.list().find((d) => (d.key === 'FL' || d.key === 'FR') && d.normal.x * l.x + d.normal.z * l.z > 0);
+      driverDoor = side?.key || ['FL', 'FR'].filter((k) => parts.has(k)).sort((a, b) => parts.distance(a) - parts.distance(b))[0] || 'FL';
+    }
     for (const k of ['FL', 'FR', 'RL', 'RR']) {
       if (!parts.has(k)) continue;
-      doorGoal[k] = k === driverDoor ? ease(clamp01((p - 0.5) / 0.32)) : ease(clamp01((p - 0.38) / 0.2));
+      doorGoal[k] = k === driverDoor ? ease(clamp01((p - 0.46) / 0.22)) : ease(clamp01((p - 0.38) / 0.2));
     }
   }
   const cap = CAPS.find(([at]) => p < at)[1];
