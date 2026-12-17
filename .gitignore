@@ -1,0 +1,12 @@
+node_modules
+dist
+.env
+.env.*
+.vercel
+*.log
+car-models/
+models-src/
+
+# Pinterest reference images: not ours to publish
+inspiration/
+.claude/

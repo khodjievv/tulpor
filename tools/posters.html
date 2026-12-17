@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8" /><title>Make posters</title>
+<style>body{margin:0;font:14px system-ui;background:#fff} model-viewer{width:960px;height:600px;background:transparent} #log{padding:10px}</style></head>
+<body>
+<div id="log">Rendering…</div>
+<model-viewer id="mv" environment-image="neutral" exposure="1.1" tone-mapping="commerce" shadow-intensity="1.4" shadow-softness="0.9" field-of-view="22deg" interpolation-decay="1"></model-viewer>
+<script type="module">
+import '@google/model-viewer';
+import { cars } from '/src/cars.js';
+const mv = document.getElementById('mv');
+const log = document.getElementById('log');
+const only = new URLSearchParams(location.search).get('id');
+for (const car of cars.filter((c) => !only || c.id === only)) {
+  await new Promise((ok) => { mv.addEventListener('load', ok, { once: true }); mv.src = car.glb; });
+  const s = mv.getDimensions();
+  const base = (s.x > s.z ? 0 : 90) + (car.side < 0 ? 180 : 0);
+  // front three-quarter: start from the side view (nose on the right) and swing towards the nose
+  const ax = s.x > s.z ? 'x' : 'z';
+  const sn = (ax === 'x' ? 1 : -1) * car.side;
+  const n = ax === 'x' ? { x: sn, z: 0 } : { x: 0, z: sn };
+  const b = (base * Math.PI) / 180;
+  const theta = (Math.atan2(Math.sin(b) + n.x * 0.85, Math.cos(b) + n.z * 0.85) * 180) / Math.PI;
+  mv.cameraOrbit = `${theta}deg 76deg 104%`;
+  mv.jumpCameraToGoal();
+  await new Promise((r) => setTimeout(r, 900));
+  const blob = await mv.toBlob({ mimeType: 'image/webp', qualityArgument: 0.9 });
+  await fetch('/__poster?id=' + car.id, { method: 'POST', body: blob });
+  log.textContent += ' ' + car.id;
+}
+log.textContent += ' — DONE';
+</script>
+</body>
+</html>
