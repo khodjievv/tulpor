@@ -2,6 +2,7 @@ import '@google/model-viewer';
 import { cars, TABS } from './cars.js';
 import { setupParts, animatePart, projectPoints } from './parts.js';
 import { addPlates } from './plates.js';
+import { lightsOn, lightsOff, engineStart, engineStop } from './engine.js';
 
 const $ = (s) => document.querySelector(s);
 const mv = $('#car');
@@ -138,6 +139,7 @@ function showCar(i, { scroll = false } = {}) {
   $('#carLoading').classList.add('on');
   lock('load');
   renderCar();
+  setEngine(false);
   setTimeout(() => { mv.poster = poster(car); mv.src = car.glb; }, reduceMotion ? 0 : 420);
 }
 
@@ -281,7 +283,7 @@ mv.addEventListener('load', () => {
   const size = mv.getDimensions();
   const center = mv.getBoundingBoxCenter();
   box = { size, center, axis: size.x > size.z ? 'x' : 'z' };
-  try { parts = setupParts(mv, { coach: !!car?.coach, sideTrunk: !!car?.sideTrunk }); } catch (err) { parts = null; console.warn('parts', err); }
+  try { parts = setupParts(mv, { coach: !!car?.coach, coachFront: !!car?.coachFront, sideTrunk: !!car?.sideTrunk }); } catch (err) { parts = null; console.warn('parts', err); }
   syncPartButtons();
   buildDots();
   setTimeout(() => addPlates(mv, parts).catch((err) => console.warn('plates', err)), 60);
@@ -648,6 +650,42 @@ addEventListener('wheel', (e) => {
 addEventListener('scroll', () => requestAnimationFrame(onScroll), { passive: true });
 addEventListener('resize', () => { rideP = -1; requestAnimationFrame(onScroll); });
 
+// the big model name slides the other way to the mouse, so it feels like it sits far behind the car
+{
+  const markEl = $('#mark');
+  let goal = 0, now = 0, raf = 0;
+  const step = () => {
+    now += (goal - now) * 0.08;
+    markEl.style.setProperty('--mx', `${now.toFixed(1)}px`);
+    raf = Math.abs(goal - now) > 0.3 ? requestAnimationFrame(step) : 0;
+  };
+  $('.stage').addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || reduceMotion) return;
+    goal = -(e.clientX / innerWidth - 0.5) * Math.min(260, innerWidth * 0.16);
+    if (!raf) raf = requestAnimationFrame(step);
+  });
+  $('.stage').addEventListener('pointerleave', () => { goal = 0; if (!raf) raf = requestAnimationFrame(step); });
+}
+
+/* ---------- start engine: sound plus head, tail and running lights ---------- */
+const engineBtn = $('#engineBtn');
+const cylindersOf = (c) => { const s = JSON.stringify(c?.specs || ''); const v = s.match(/[VW](\d{1,2})\b/); if (v) return +v[1]; const i = s.match(/\b[iI](\d)\b|(\d)-cyl/); return i ? +(i[1] || i[2]) : 6; };
+function setEngine(on) {
+  const engineBtn = $('#engineBtn'); // may run before the line above, while the first car loads
+  engineBtn.setAttribute('aria-pressed', String(on));
+  engineBtn.querySelector('span').textContent = on ? 'Stop engine' : 'Start engine';
+  document.body.classList.toggle('engine-on', on);
+  if (on) {
+    engineStart({ cylinders: cylindersOf(car) });
+    setTimeout(() => { if (engineBtn.getAttribute('aria-pressed') === 'true') lightsOn(mv, parts); }, 700); // lights come on as it catches
+  } else {
+    engineStop();
+    lightsOff(mv);
+  }
+}
+engineBtn.addEventListener('click', () => setEngine(engineBtn.getAttribute('aria-pressed') !== 'true'));
+document.addEventListener('visibilitychange', () => { if (document.hidden) setEngine(false); });
+
 $('#carPrev').addEventListener('click', () => showCar(carIndex - 1));
 $('#carNextBtn').addEventListener('click', () => showCar(carIndex + 1));
 addEventListener('keydown', (e) => {
@@ -695,7 +733,7 @@ function renderGrid() {
     const sprint = c.specs.find((s) => s.icon === 'speed');
     return `<article class="card${c.id === car.id ? ' current' : ''}" data-car="${c.id}" style="--d:${i * 70}ms">
       <button class="card-hit" type="button" data-show="${c.id}" aria-label="View the ${esc(c.make)} ${esc(c.model)} in 3D"></button>
-      <div class="card-art"><span class="card-mark" aria-hidden="true">${esc(c.mark)}</span><img src="${poster(c)}" alt="" loading="lazy" onerror="this.remove()" /></div>
+      <div class="card-art"><span class="card-mark" aria-hidden="true" style="--n:${Math.max(3, c.mark.length)}">${esc(c.mark)}</span><img src="${poster(c)}" alt="" loading="lazy" onerror="this.remove()" /></div>
       <div class="card-body">
         <p class="card-make">${esc(c.make)} · ${c.year}</p>
         <h3>${esc(c.model)}</h3>

@@ -11,6 +11,8 @@ const sceneOf = (mv) => {
 
 const DOOR = /(?:^|[^a-z])(?:door|doorpanel|doorglass)[^a-z]{0,2}(?:[a-z]+_)?(fl|fr|rl|rr|bl|br)(?:[^a-z]|$)/i;
 const DOOR0 = /(?:^|[^a-z])(fl|fr|rl|rr)_door(?:panel|glass)?(?:[^a-z]|$)/i; // side first: G-class_FL_door
+const DOOR3 = /door(?:card)?(l|r)(f|r)(?![a-z])/i; // Forza style: boneDoorLF, doorCardRF
+const DOOR4 = /door(fr|front|rear|re|bk|back)?_?(left|right)/i; // DoorFrLeft, DoorRearRight
 const DOOR2 = /(?:^|[^a-z])(?:door|doorpanel|doorglass)_(l|r)(?:[^a-z]|$)/i; // two-door cars
 const HOOD = /(hood|bonnet|kapot)/i;
 const TRUNK = /(tailgate|trunk|(?:^|[^a-z])boot(?:[^a-z]|$)|liftgate|bagaj)/i;
@@ -18,6 +20,11 @@ const TRUNK = /(tailgate|trunk|(?:^|[^a-z])boot(?:[^a-z]|$)|liftgate|bagaj)/i;
 function keyOf(name) {
   const d = name.match(DOOR) || name.match(DOOR0);
   if (d) return { fl: 'FL', fr: 'FR', rl: 'RL', rr: 'RR', bl: 'RL', br: 'RR' }[d[1].toLowerCase()];
+const d3 = name.match(DOOR3);
+  if (d3) return (d3[2].toLowerCase() === 'f' ? 'F' : 'R') + d3[1].toUpperCase();
+  const d4 = name.match(DOOR4);
+  if (d4 && d4[1]) return (/^(fr|front)$/i.test(d4[1]) ? 'F' : 'R') + (d4[2].toLowerCase() === 'left' ? 'L' : 'R');
+  if (/door_?back|doorback/i.test(name)) return 'trunk';
   const d2 = name.match(DOOR2);
   if (d2) return d2[1].toLowerCase() === 'l' ? 'FL' : 'FR';
   if (HOOD.test(name)) return 'hood';
@@ -80,8 +87,10 @@ export function setupParts(mv, opts = {}) {
 
   // a side-hinged tailgate (G-Class) carries the spare wheel bolted to it
   const sideTrunk = !!(opts.sideTrunk && groups.trunk);
+  let lidBox = null;
   if (sideTrunk) {
     const lid = boxOf(groups.trunk);
+    lidBox = lid;
     const taken = new Set();
     for (const objs of Object.values(groups)) for (const o of objs) o.traverse((c) => taken.add(c));
     const back = front > 0 ? lid.min[L] : lid.max[L];
@@ -110,16 +119,17 @@ export function setupParts(mv, opts = {}) {
       hinge.y = b.max.y; hinge[W] = m[W];
       axis[W] = 1; max = 50;
     } else if (k === 'trunk' && sideTrunk) { // hinged down its right-hand edge, swings out like a door
-      hinge[L] = front > 0 ? b.min[L] : b.max[L];
-      hinge.y = m.y; hinge[W] = rightSign > 0 ? b.max[W] : b.min[W];
-      axis.y = 1; max = 85;
+      // on the gate's own outer face (not out at the spare wheel), at its right-hand edge
+      hinge[L] = front > 0 ? lidBox.min[L] : lidBox.max[L];
+      hinge.y = m.y; hinge[W] = rightSign > 0 ? lidBox.max[W] : lidBox.min[W];
+      axis.y = 1; max = 115; // swings well past square, out of the way to the right
     } else if (k === 'trunk') { // hinged along the roof end, swings up
       hinge[L] = front > 0 ? b.max[L] : b.min[L];
       hinge.y = b.max.y; hinge[W] = m[W];
       axis[W] = 1; max = 70;
     } else { // doors hinge at their front edge, on the outside (coach doors at the back edge)
       const out = Math.sign(m[W] - center[W]) || 1;
-      const back = opts.coach && k[0] === 'R';
+      const back = (opts.coach && k[0] === 'R') || (opts.coachFront && k[0] === 'F');
       hinge[L] = (front > 0) !== back ? b.max[L] : b.min[L];
       hinge.y = m.y; hinge[W] = out > 0 ? b.max[W] : b.min[W];
       axis.y = 1; max = 62;

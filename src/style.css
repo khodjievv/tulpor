@@ -571,3 +571,19 @@ body { background: var(--paper); }
   .drag-hint .mouse { display: none; }
   .drag-hint .touch { display: inline; }
 }
+
+/* collection cards: the model name behind the car is solid black and sized to fit the card */
+.card-art { container-type: inline-size; }
+.card-mark {
+  left: 50%; top: 46%; transform: translate(-50%, -50%);
+  font-size: min(19cqw, calc(78cqw / var(--n, 4)));
+  color: #111214; -webkit-text-stroke: 0; letter-spacing: -0.035em;
+}
+/* the card name stays still; only the hero name follows the mouse */
+.card:hover .card-mark { transform: translate(-50%, -50%); }
+
+/* the big name behind the hero car drifts against the mouse */
+.mark { transform: translate(calc(-50% + var(--mx, 0px)), -50%); transition: opacity .5s ease; will-change: transform; }
+
+/* start engine button: lit while the engine runs */
+.engine-on #engineBtn { background: #c8102e; color: #fff; box-shadow: 0 0 0 4px rgba(200, 16, 46, .18), 0 8px 22px -8px rgba(200, 16, 46, .8); }
