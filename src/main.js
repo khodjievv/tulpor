@@ -5,6 +5,14 @@ import { setupParts, animatePart } from './parts.js';
 const $ = (s) => document.querySelector(s);
 const mv = $('#car');
 const viewer = $('#viewer');
+// laptops and narrow windows get the same showroom, just zoomed out to fit (the page is laid out for ~1780 x 1010)
+function fitZoom() {
+  const z = innerWidth > 860 ? Math.max(0.5, Math.min(1, innerWidth / 1780, innerHeight / 1010)) : 1;
+  document.documentElement.style.setProperty('--z', z.toFixed(3));
+}
+fitZoom();
+addEventListener('resize', fitZoom);
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; // a reload starts at the top, not halfway into the car
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const icons = {
@@ -338,7 +346,6 @@ partBtns.forEach((b) => b.addEventListener('click', () => {
 
 /* ---------- hold-to-open dots: one appears when the mouse comes near a door, the hood or the trunk ---------- */
 const DOT_NAMES = { FL: 'front door', FR: 'front door', RL: 'rear door', RR: 'rear door', hood: 'hood', trunk: 'trunk' };
-const HOLD_MS = 650;
 let dots = [];
 function buildDots() {
   viewer.querySelectorAll('.hs').forEach((d) => d.remove());
@@ -374,15 +381,17 @@ cur.setAttribute('aria-hidden', 'true');
 cur.innerHTML = '<span class="pc-dot"></span>';
 document.body.appendChild(cur);
 let nearDot = null;
-let holdTimer = null;
+const mvInput = () => mv.shadowRoot?.querySelector('.userInput');
 function setNear(d) {
+  const el = mvInput();
+  if (el) el.style.cursor = d ? 'none' : (mv.cameraControls ? 'grab' : ''); // model-viewer sets its own hand cursor
   if (d === nearDot) return;
   nearDot = d;
   document.body.classList.toggle('part-near', !!d);
 }
 $('.stage').addEventListener('pointermove', (e) => {
   cur.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
-  if (e.pointerType !== 'mouse' || ride || locks.size || holdTimer) return;
+  if (e.pointerType !== 'mouse' || ride || locks.size) { setNear(null); return; }
   let best = null, bestD = 70;
   for (const d of dots) {
     if (!d.classList.contains('vis')) continue;
@@ -392,23 +401,16 @@ $('.stage').addEventListener('pointermove', (e) => {
   }
   setNear(best);
 });
-$('.stage').addEventListener('pointerleave', () => { if (!holdTimer) setNear(null); });
-function endHold() {
-  clearTimeout(holdTimer);
-  holdTimer = null;
-  cur.classList.remove('holding');
-  removeEventListener('pointerup', endHold);
-  removeEventListener('pointercancel', endHold);
-}
+$('.stage').addEventListener('pointerleave', () => setNear(null));
+// one press on the circle opens (or closes) the part
 $('.stage').addEventListener('pointerdown', (e) => {
   if (!nearDot || e.button !== 0 || locks.size) return;
   e.stopPropagation(); // don't spin the car
   e.preventDefault();
-  const d = nearDot;
-  cur.classList.add('holding');
-  holdTimer = setTimeout(() => { endHold(); toggleDot(d); cur.classList.add('pop'); setTimeout(() => cur.classList.remove('pop'), 400); setNear(null); }, HOLD_MS);
-  addEventListener('pointerup', endHold);
-  addEventListener('pointercancel', endHold);
+  toggleDot(nearDot);
+  cur.classList.remove('pop'); void cur.offsetWidth; cur.classList.add('pop');
+  setTimeout(() => cur.classList.remove('pop'), 400);
+  setNear(null);
 }, true);
 // keep every dot pinned to its part as the camera moves
 (function pinDots() {
@@ -429,7 +431,7 @@ viewer.addEventListener('keydown', (e) => {
 
 /* ---------- scroll ride: the doors open and the camera climbs into the driver's seat ---------- */
 const rideWrap = $('#heroScroll');
-const rideOK = () => matchMedia('(min-width: 1181px)').matches; // scroll-driven, so it only moves when the visitor scrolls
+const rideOK = () => matchMedia('(min-width: 861px)').matches; // scroll-driven, so it only moves when the visitor scrolls
 let ride = null;
 let rideP = -1;
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -510,7 +512,7 @@ function onScroll() {
   if (!ride) startRide();
   document.body.classList.toggle('in-car', p > 0.72); // the big model name only belongs outside the car
   if (p < 0.93) lock('ride');
-  else if (prev < 0.93) lockFor('ride', 900); // let the camera settle in the seat, then you can look around
+  else if (prev < 0.93) settleRide(); // hold everything until the camera is really in the seat
   const [P0, P1, P2, P3] = ride;
   const spun = { ...P0, th: P0.th + 360 };
   const q = p < 0.36 ? { ...P0, th: P0.th + 360 * ease(p / 0.36), ph: lerp(P0.ph, 74, Math.sin((Math.PI * p) / 0.36) * 0.6) } // one slow full turn
@@ -534,6 +536,33 @@ function onScroll() {
   const html = typeof cap === 'function' ? cap() : cap;
   if ($('#sceneCap').innerHTML !== html) $('#sceneCap').innerHTML = html;
 }
+// the ride is finished only once the camera has actually arrived in the seat and the doors are open
+let settleId = 0;
+function settleRide() {
+  lock('ride');
+  const id = ++settleId, t0 = performance.now();
+  (function check() {
+    if (id !== settleId || !ride) return;
+    const P3 = ride[3], o = mv.getCameraOrbit(), t = mv.getCameraTarget();
+    const d = Math.hypot(t.x - P3.t.x, t.y - P3.t.y, t.z - P3.t.z) / Math.max(box.size.x, box.size.z);
+    const doorsDone = ['FL', 'FR', 'RL', 'RR'].every((k) => !parts?.has(k) || Math.abs(parts.get(k) - (doorGoal[k] ?? 0)) < 0.02);
+    const there = d < 0.004 && Math.abs(o.radius - P3.r) < P3.r * 0.2 + tiny() && doorsDone;
+    if ((there && performance.now() - t0 > 500) || performance.now() - t0 > 4000) unlock('ride');
+    else requestAnimationFrame(check);
+  })();
+}
+// while the ride is still playing, the page can't scroll on past it into the next section
+function rideEndY() {
+  const b = rideWrap.getBoundingClientRect();
+  return scrollY + b.top + b.height - innerHeight;
+}
+const rideBusy = () => rideOK() && ride && locks.has('ride');
+addEventListener('scroll', () => {
+  if (rideBusy()) { const end = rideEndY(); if (scrollY > end + 1) scrollTo({ top: end, behavior: 'instant' }); }
+}, { passive: true });
+addEventListener('wheel', (e) => {
+  if (e.deltaY > 0 && rideBusy() && scrollY >= rideEndY() - 2) e.preventDefault();
+}, { passive: false });
 addEventListener('scroll', () => requestAnimationFrame(onScroll), { passive: true });
 addEventListener('resize', () => { rideP = -1; requestAnimationFrame(onScroll); });
 
