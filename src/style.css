@@ -393,8 +393,8 @@ model-viewer {
 
 /* while touring or sitting inside, let the car have the stage */
 .title, .side, .tabs, .switcher, .mark { transition: opacity .6s ease, transform .6s var(--ease); }
-.touring .side, .touring .tabs, .inside .side, .inside .tabs { opacity: 0; transform: translateY(10px); pointer-events: none; }
-.touring .mark, .inside .mark { opacity: 0; }
+
+
 
 .viewer { transition: inset .8s var(--ease); }
 .inside-hint {
@@ -431,11 +431,10 @@ model-viewer {
 .ride-bar { position: absolute; right: 14px; top: 50%; height: 120px; width: 2px; margin-top: -60px; background: var(--line); border-radius: 2px; overflow: hidden; z-index: 4; opacity: 0; transition: opacity .4s; }
 .ride-bar span { display: block; height: 100%; background: var(--ink); transform: scaleY(0); transform-origin: top; }
 .riding .ride-bar { opacity: 1; }
-.riding .title, .riding .side, .riding .tabs, .riding .switcher { opacity: 0; transform: translateY(-12px); pointer-events: none; }
-.riding .mark, .riding .drag-hint { opacity: 0; }
+.riding .drag-hint { opacity: 0; }
 
 @media (min-width: 1181px) {
-  .hero-scroll { height: 330vh; }
+  .hero-scroll { height: 240vh; }
   .hero { position: sticky; top: 0; height: calc(100vh / var(--z) - clamp(10px, 2.2vw, 34px)); display: flex; flex-direction: column; z-index: 2; background: var(--paper); }
   .hero .stage { flex: 1; height: auto; min-height: 0; }
 }
@@ -535,3 +534,6 @@ model-viewer {
 .foot .small { max-width: 560px; }
 .foot .small a { color: var(--ink-2); text-decoration: underline; text-underline-offset: 2px; }
 .foot .small a:hover { color: var(--ink); }
+
+/* the page stays as it is during the ride: no captions, no progress line */
+.scene-cap, .ride-bar { display: none !important; }

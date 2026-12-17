@@ -547,6 +547,7 @@ addEventListener('keydown', (e) => {
 /* ---------- side tabs ---------- */
 $('#tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tab]');
+  if (b && ride) scrollTo({ top: 0, behavior: 'smooth' }); // leave the ride first, then the tab's view
   if (b) setTab(+b.dataset.tab);
 });
 $('#tabs').addEventListener('keydown', (e) => {
