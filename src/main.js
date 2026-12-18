@@ -8,6 +8,7 @@ import { setupParts, animatePart, projectPoints } from './parts.js';
 import { addPlates } from './plates.js';
 import { lightsOn, lightsOff, tintGlass } from './engine.js';
 import { touchUp } from './touch-up.js';
+import { inner } from './night.js';
 import { letters, rush } from './lettering.js';
 import { fetchCar, warmCars } from './warm.js';
 import { studioLight, fetchShade, addShade, dressCar, carShapes, sharpen, easeMotion } from './studio.js';
@@ -56,6 +57,8 @@ const lockTimers = {};
 function applyLock() {
   const on = locks.size > 0;
   mv.cameraControls = !on;
+  // a press that is still held when the lock comes would be remembered for good and block every later drag
+  if (on) inner(mv, 'controls')?.pointers.splice(0);
   document.body.classList.toggle('locked', on);
 }
 function lock(name) { clearTimeout(lockTimers[name]); locks.add(name); applyLock(); }
@@ -414,29 +417,51 @@ $('.stage').addEventListener('wheel', (e) => {
   e.preventDefault();
   zoomBy(e.deltaY > 0 ? 1.08 : 0.93);
 }, { passive: false });
-// with a mouse, an up/down drag on the car slides the page (like a finger on a phone); left/right still spins the car
+// Drag with the mouse anywhere in the showroom, on the car, the background or the texts: left/right spins the car,
+// up/down slides the page (like a finger on a phone). A press without moving, next to a door, opens that door.
+let drag = null;
 {
   const stage = $('.stage');
-  let drag = null;
   stage.addEventListener('pointerdown', (e) => {
-    drag = e.pointerType === 'mouse' && e.button === 0 ? { x: e.clientX, y: e.clientY, mode: '' } : null;
+    drag = null;
+    if (e.pointerType !== 'mouse' || e.button !== 0 || e.target.closest?.('button, a, input, select, textarea, .pt-bar')) return;
+    // own: model-viewer is not following this press (it began beside the car's frame, or while something was still moving)
+    const native = !locks.size;
+    if (locks.size === 1 && locks.has('glide')) unlock('glide'); // the car is only settling: the hand takes over
+    drag = { x: e.clientX, y: e.clientY, mode: '', own: e.target !== mv || !native, orbit: null, near: locks.size ? null : nearDot };
+    if (!native) e.stopPropagation(); // or both would turn the car
   }, true);
-  stage.addEventListener('pointermove', (e) => {
-    if (!drag || !(e.buttons & 1)) return;
+  addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerType !== 'mouse') return;
+    if (!(e.buttons & 1)) { end(); return; }
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!drag.mode) {
       if (Math.hypot(dx, dy) < 6) return;
-      const inside = ride && rideP > 0.02; // inside the car a drag looks around
-      drag.mode = Math.abs(dy) > Math.abs(dx) * 1.2 && !inside && !document.fullscreenElement ? 'page' : 'car';
-      if (drag.mode === 'page') document.body.classList.add('page-drag');
+      const inCar = ride && rideP > 0.02; // inside the car a drag looks around
+      drag.mode = Math.abs(dy) > Math.abs(dx) * 1.2 && !inCar && !document.fullscreenElement ? 'page' : 'car';
+      document.body.classList.add(drag.mode === 'page' ? 'page-drag' : 'car-drag');
+      setNear(null);
     }
-    if (drag.mode !== 'page') return;
-    e.stopPropagation(); // the car stays still while the page slides
-    if (!locks.size) scrollBy({ top: -dy, behavior: 'instant' });
+    if (locks.size === 1 && locks.has('glide')) { unlock('glide'); drag.own = true; }
+    if (locks.size) { drag.own = true; drag.orbit = null; } // wait for the film or the new car, then carry on
+    else if (drag.mode === 'page') scrollBy({ top: -dy, behavior: 'instant' });
+    else if (drag.own) {
+      stopTour();
+      const o = (drag.orbit ||= mv.getCameraOrbit()), k = (2 * Math.PI * 1.25) / mv.clientHeight;
+      o.theta -= dx * k;
+      o.phi = Math.min(1.6, Math.max(0.62, o.phi - dy * k));
+      mv.cameraOrbit = `${o.theta}rad ${o.phi}rad ${o.radius}m`;
+      document.body.classList.add('touched');
+    }
+    if (drag.mode === 'page') e.stopPropagation(); // the car stays still while the page slides
     drag.x = e.clientX; drag.y = e.clientY;
   }, true);
-  const end = () => { drag = null; document.body.classList.remove('page-drag'); };
-  addEventListener('pointerup', end);
+  const end = () => { drag = null; document.body.classList.remove('page-drag', 'car-drag'); };
+  addEventListener('pointerup', (e) => {
+    const d = drag;
+    end();
+    if (d?.near && !d.mode && e.button === 0) pressNear(d.near);
+  }, true);
   addEventListener('pointercancel', end);
 }
 $('#zoomIn').addEventListener('click', () => zoomBy(0.82));
@@ -499,7 +524,6 @@ function labelDot(b) {
 function toggleDot(b) {
   const key = b.dataset.key;
   animatePart(parts, key, parts.get(key) > 0.5 ? 0 : 1, key === 'hood' || key === 'trunk' ? 1000 : 900);
-  lockFor('part', 1050);
   b.classList.add('done');
   setTimeout(() => { b.classList.remove('done'); labelDot(b); }, 520);
 }
@@ -521,7 +545,7 @@ function setNear(d) {
 }
 $('.stage').addEventListener('pointermove', (e) => {
   cur.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
-  if (e.pointerType !== 'mouse' || locks.size || pointsOn) { setNear(null); return; }
+  if (e.pointerType !== 'mouse' || locks.size || pointsOn || drag?.mode) { setNear(null); return; }
   if (ride) { setNear(seated() ? nearestSeat(e) : null); return; }
   let best = null, bestD = 70;
   for (const d of dots) {
@@ -558,17 +582,15 @@ function goSeat(key) {
   mv.cameraOrbit = `${forwardTheta()}deg ${(o.phi * 180) / Math.PI}deg ${tiny()}m`; // sit down facing forward
   lockFor('seat', 1400);
 }
-// one press on the circle opens (or closes) the part
-$('.stage').addEventListener('pointerdown', (e) => {
-  if (!nearDot || e.button !== 0 || locks.size) return;
-  e.stopPropagation(); // don't spin the car
-  e.preventDefault();
-  if (nearDot.seat) goSeat(nearDot.seat);
-  else toggleDot(nearDot);
+// one press on the circle opens (or closes) the part; called when the button is let go without dragging
+function pressNear(target) {
+  if (locks.size) return;
+  if (target.seat) goSeat(target.seat);
+  else toggleDot(target);
   cur.classList.remove('pop'); void cur.offsetWidth; cur.classList.add('pop');
   setTimeout(() => cur.classList.remove('pop'), 400);
   setNear(null);
-}, true);
+}
 // keep every dot pinned to its part as the camera moves
 (function pinDots() {
   requestAnimationFrame(pinDots);

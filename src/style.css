@@ -809,3 +809,8 @@ html:has(body.engine-on), html:has(body.tint:not(.tint-light)) { color-scheme: d
 @keyframes mkShine { 0% { background-position: 130% 0, 0 0; } 24%, 100% { background-position: -30% 0, 0 0; } }
 .viewer.out .mark { opacity: 0; transition: opacity .35s ease !important; }
 .viewer.in .mark { transition: opacity .9s ease !important; }
+
+/* dragging works from anywhere in the showroom, so its texts are not selected by it */
+.stage { user-select: none; -webkit-user-select: none; }
+@media (hover: hover) { .stage { cursor: grab; } }
+.car-drag, .car-drag * { cursor: grabbing !important; }
