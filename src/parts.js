@@ -13,11 +13,15 @@ const DOOR = /(?:^|[^a-z])(?:door|doorpanel|doorglass)[^a-z]{0,2}(?:[a-z]+_)?(fl
 const DOOR0 = /(?:^|[^a-z])(fl|fr|rl|rr)_door(?:panel|glass)?(?:[^a-z]|$)/i; // side first: G-class_FL_door
 const DOOR3 = /door(?:card)?(l|r)(f|r)(?![a-z])/i; // Forza style: boneDoorLF, doorCardRF
 const DOOR4 = /door(fr|front|rear|re|bk|back)?_?(left|right)/i; // DoorFrLeft, DoorRearRight
+const DOOR5 = /door_(front|rear)_?(left|right)(?![a-z])/i; // Forza: Animate_Door_FrontLeft
 const DOOR2 = /(?:^|[^a-z])(?:door|doorpanel|doorglass)_(l|r)(?:[^a-z]|$)/i; // two-door cars
 const HOOD = /(hood|bonnet|kapot)/i;
 const TRUNK = /(tailgate|trunk|(?:^|[^a-z])boot(?:[^a-z]|$)|liftgate|bagaj)/i;
 
 function keyOf(name) {
+  if (/^(trigger|target)_/i.test(name)) return null; // empty helper nodes in game rips
+  const d6 = name.match(/^Door([LR])[A-Z]/); if (d6) return 'F' + d6[1]; const d5 = name.match(DOOR5);
+  if (d5) return (d5[1].toLowerCase() === 'front' ? 'F' : 'R') + (d5[2].toLowerCase() === 'left' ? 'L' : 'R');
   const d = name.match(DOOR) || name.match(DOOR0);
   if (d) return { fl: 'FL', fr: 'FR', rl: 'RL', rr: 'RR', bl: 'RL', br: 'RR' }[d[1].toLowerCase()];
 const d3 = name.match(DOOR3);

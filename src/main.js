@@ -2,7 +2,7 @@ import '@google/model-viewer';
 import { cars, TABS } from './cars.js';
 import { setupParts, animatePart, projectPoints } from './parts.js';
 import { addPlates } from './plates.js';
-import { lightsOn, lightsOff, engineStart, engineStop } from './engine.js';
+import { lightsOn, lightsOff } from './engine.js';
 
 const $ = (s) => document.querySelector(s);
 const mv = $('#car');
@@ -667,19 +667,16 @@ addEventListener('resize', () => { rideP = -1; requestAnimationFrame(onScroll); 
   $('.stage').addEventListener('pointerleave', () => { goal = 0; if (!raf) raf = requestAnimationFrame(step); });
 }
 
-/* ---------- start engine: sound plus head, tail and running lights ---------- */
+/* ---------- start engine: head, tail and running lights on (no sound) ---------- */
 const engineBtn = $('#engineBtn');
-const cylindersOf = (c) => { const s = JSON.stringify(c?.specs || ''); const v = s.match(/[VW](\d{1,2})\b/); if (v) return +v[1]; const i = s.match(/\b[iI](\d)\b|(\d)-cyl/); return i ? +(i[1] || i[2]) : 6; };
 function setEngine(on) {
   const engineBtn = $('#engineBtn'); // may run before the line above, while the first car loads
   engineBtn.setAttribute('aria-pressed', String(on));
   engineBtn.querySelector('span').textContent = on ? 'Stop engine' : 'Start engine';
   document.body.classList.toggle('engine-on', on);
   if (on) {
-    engineStart({ cylinders: cylindersOf(car) });
-    setTimeout(() => { if (engineBtn.getAttribute('aria-pressed') === 'true') lightsOn(mv, parts); }, 700); // lights come on as it catches
+    setTimeout(() => { if (engineBtn.getAttribute('aria-pressed') === 'true') lightsOn(mv, parts); }, 150);
   } else {
-    engineStop();
     lightsOff(mv);
   }
 }

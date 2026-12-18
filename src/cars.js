@@ -181,6 +181,28 @@ export const cars = [
   },
 
   {
+    id: 'contgt',
+    make: 'Bentley',
+    model: 'Continental GT Speed',
+    year: 2025,
+    mark: 'GT Speed',
+    body: 'Coupe',
+    price: 345000,
+    glb: '/models/contgt.glb',
+    nose: 1, // built facing the other way: tells the poster maker where the nose is
+    front: 1,
+    side: 1,
+    about: 'The fastest Continental yet: a hand-built grand tourer with a plug-in hybrid V8 and 782 horsepower.',
+    story: [
+      ['782 hp hybrid V8', 'A 4.0-litre twin-turbo V8 and an electric motor give 782 hp and 1,000 Nm, 0 to 100 km/h in 3.2 seconds.', 'Up to 80 km electric range'],
+      ['Long, low, hand-built', 'A new single-headlamp face, a long bonnet and muscular rear haunches, built by hand in Crewe.', 'Bentley Dynamic Ride'],
+      ['Grip in all weather', 'All-wheel drive, all-wheel steering and an electronic limited-slip differential keep it planted.', 'Carbon-ceramic brakes'],
+      ['Crafted cabin', 'Hand-stitched leather, open-pore veneers and knurled metal switches for four seats.', 'Diamond-knurled controls'],
+      ['Rotating display', 'The dashboard turns to show a 12.3-inch touch screen, three analogue dials or a plain veneer.', 'Bang & Olufsen sound'],
+    ],
+    specs: ic(4, ['4.0 L V8', 'twin-turbo hybrid'], 782, 'combined', 'AWD', 'all-wheel steering', '8-speed', 'dual-clutch', 3.2, 335),
+  },
+  {
     id: 'gls',
     make: 'Mercedes-Benz',
     model: 'GLS 450',

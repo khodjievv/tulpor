@@ -17,7 +17,7 @@ for (const car of cars.filter((c) => !only || c.id === only)) {
   const base = (s.x > s.z ? 0 : 90) + (car.side < 0 ? 180 : 0);
   // front three-quarter: start from the side view (nose on the right) and swing towards the nose
   const ax = s.x > s.z ? 'x' : 'z';
-  const sn = (ax === 'x' ? 1 : -1) * car.side;
+  const sn = car.nose ?? (ax === 'x' ? 1 : -1) * car.side; // nose: +1 or -1 along the long axis, for models built the other way round
   const n = ax === 'x' ? { x: sn, z: 0 } : { x: 0, z: sn };
   const b = (base * Math.PI) / 180;
   const theta = (Math.atan2(Math.sin(b) + n.x * 0.85, Math.cos(b) + n.z * 0.85) * 180) / Math.PI;

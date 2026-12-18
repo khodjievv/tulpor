@@ -6,9 +6,10 @@ const DOOR = /(?:^|[^a-z])(?:door|doorpanel|doorglass)[^a-z]{0,2}(?:[a-z]+_)?(fl
 const DOOR0 = /(?:^|[^a-z])(fl|fr|rl|rr)_door(?:panel|glass)?(?:[^a-z]|$)/i; // side first: G-class_FL_door
 const DOOR3 = /door(?:card)?(l|r)(f|r)(?![a-z])/i; // Forza style: boneDoorLF, doorCardRF
 const DOOR4 = /door(fr|front|rear|re|bk|back)?_?(left|right)/i; // DoorFrLeft, DoorRearRight
+const DOOR5 = /door_(front|rear)_?(left|right)(?![a-z])/i; // Forza: Animate_Door_FrontLeft
 const HOOD = /(hood|bonnet|kapot)/i;
 const TRUNK = /(tailgate|trunk|(?:^|[^a-z])boot(?:[^a-z]|$)|liftgate|bagaj)/i;
-const keyOf = (n) => { const d = n.match(DOOR) || n.match(DOOR0); if (d) return { fl: 'FL', fr: 'FR', rl: 'RL', rr: 'RR', bl: 'RL', br: 'RR' }[d[1].toLowerCase()]; const d3 = n.match(DOOR3); if (d3) return (d3[2].toLowerCase() === 'f' ? 'F' : 'R') + d3[1].toUpperCase(); const d4 = n.match(DOOR4); if (d4 && d4[1]) return (/^(fr|front)$/i.test(d4[1]) ? 'F' : 'R') + (d4[2].toLowerCase() === 'left' ? 'L' : 'R'); if (/door_?back|doorback/i.test(n)) return 'trunk';  if (HOOD.test(n)) return 'hood'; if (TRUNK.test(n)) return 'trunk'; return null; };
+const keyOf = (n) => { const d = n.match(DOOR) || n.match(DOOR0); if (d) return { fl: 'FL', fr: 'FR', rl: 'RL', rr: 'RR', bl: 'RL', br: 'RR' }[d[1].toLowerCase()]; const d3 = n.match(DOOR3); if (d3) return (d3[2].toLowerCase() === 'f' ? 'F' : 'R') + d3[1].toUpperCase(); const d4 = n.match(DOOR4); if (d4 && d4[1]) return (/^(fr|front)$/i.test(d4[1]) ? 'F' : 'R') + (d4[2].toLowerCase() === 'left' ? 'L' : 'R'); if (/door_?back|doorback/i.test(n)) return 'trunk';  if (/^(trigger|target)_/i.test(n)) return null; const d6 = n.match(/^Door([LR])[A-Z]/); if (d6) return 'F' + d6[1]; const d5 = n.match(DOOR5); if (d5) return (d5[1].toLowerCase() === 'front' ? 'F' : 'R') + (d5[2].toLowerCase() === 'left' ? 'L' : 'R');  if (HOOD.test(n)) return 'hood'; if (TRUNK.test(n)) return 'trunk'; return null; };
 for (const f of process.argv.slice(2)) {
   const doc = await io.read(f);
   const parent = new Map();
