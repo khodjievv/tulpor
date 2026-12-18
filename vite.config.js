@@ -1,5 +1,9 @@
 import { defineConfig } from 'vite';
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+
+// a short fingerprint of every model, so browsers can keep a car for good and still notice a new version
+const models = Object.fromEntries(readdirSync('public/models').map((f) => [f.replace('.glb', ''), createHash('md5').update(readFileSync(`public/models/${f}`)).digest('hex').slice(0, 8)]));
 
 // Dev-only helper: tools/posters.html renders each car and sends a picture here,
 // which we save to public/posters/<id>.webp for the collection cards.
@@ -23,5 +27,6 @@ const posterSaver = {
 
 export default defineConfig({
   plugins: [posterSaver],
+  define: { __MODELS__: JSON.stringify(models) },
   build: { rolldownOptions: { input: { main: 'index.html', legal: 'legal.html' } } },
 });

@@ -3,6 +3,7 @@ import { cars, TABS } from './cars.js';
 import { setupParts, animatePart, projectPoints } from './parts.js';
 import { addPlates } from './plates.js';
 import { lightsOn, lightsOff, tintGlass } from './engine.js';
+import { fetchCar, warmCars } from './warm.js';
 
 const $ = (s) => document.querySelector(s);
 const mv = $('#car');
@@ -31,6 +32,7 @@ const money = (n) => '$' + n.toLocaleString('en-US');
 const pad = (n) => String(n).padStart(2, '0');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const poster = (c) => `/posters/${c.id}.webp`;
+const glbOf = (c) => `${c.glb}?v=${__MODELS__[c.id] || 0}`; // the number changes with the file, so browsers can keep it for good
 
 let carIndex = 0;
 let car = cars[0];
@@ -139,8 +141,9 @@ function showCar(i, { scroll = false } = {}) {
   $('#carLoading').classList.add('on');
   lock('load');
   renderCar();
-  setEngine(false);
-  setTimeout(() => { mv.poster = poster(car); mv.src = car.glb; }, reduceMotion ? 0 : 420);
+  setEngine(false, true);
+  if (!firstLoad) fetchCar(mv, glbOf(car)); // don't wait for the old car to slide out
+  setTimeout(() => { mv.poster = poster(car); mv.src = glbOf(car); }, reduceMotion || firstLoad ? 0 : 420);
 }
 
 /* ---------- cinematic camera: from the driver's seat out to the full car, one full turn ---------- */
@@ -287,7 +290,7 @@ mv.addEventListener('load', () => {
   if (car?.tint) tintGlass(mv, car.tint);
   syncPartButtons();
   buildDots();
-  setTimeout(() => addPlates(mv, parts).catch((err) => console.warn('plates', err)), 60);
+  setTimeout(() => addPlates(mv, parts, car.id).catch((err) => console.warn('plates', err)), 60);
   ride = null;
   rideP = -1;
   rideDone = scrollY > 40; // a new car loaded further down the page waits outside until you are back at the top
@@ -314,7 +317,21 @@ mv.addEventListener('load', () => {
     endIntro();
   }
   requestAnimationFrame(onScroll);
+  setTimeout(warmNext, 900);
 });
+
+/* ---------- get the other cars ready while this one is on show ---------- */
+const net = navigator.connection;
+const small = matchMedia('(max-width: 860px)').matches || (navigator.deviceMemory || 8) < 4;
+mv.constructor.modelCacheSize = small ? 3 : cars.length;
+const quiet = async () => { while (busy || locks.size || rideP > 0.02 || document.hidden) await new Promise((ok) => setTimeout(ok, 250)); };
+function warmNext() {
+  if (net?.saveData || /2g/.test(net?.effectiveType || '')) return;
+  const n = cars.length;
+  // the next car first, then the one before, then further out (phones only keep the neighbours)
+  const order = [1, -1, 2, 3, 4, 5, 6, 7, 8].slice(0, small ? 1 : n - 1).map((d) => glbOf(cars[(carIndex + d + n) % n]));
+  warmCars(mv, [...new Set(order)], quiet);
+}
 mv.addEventListener('progress', (e) => {
   const p = e.detail.totalProgress;
   if (firstLoad) introBar.style.transform = `scaleX(${0.1 + p * 0.85})`;
@@ -696,8 +713,9 @@ addEventListener('resize', () => { rideP = -1; requestAnimationFrame(onScroll); 
 /* ---------- start engine: head, tail and running lights on (no sound) ---------- */
 const engineBtn = $('#engineBtn');
 var fadeTimer; // var: setEngine may run before this line
-function setEngine(on) {
+function setEngine(on, quick = false) {
   const engineBtn = $('#engineBtn'); // may run before the line above, while the first car loads
+  const wasOn = engineBtn.getAttribute('aria-pressed') === 'true';
   engineBtn.setAttribute('aria-pressed', String(on));
   engineBtn.querySelector('span').textContent = on ? 'Stop engine' : 'Start engine';
   if (document.body.classList.contains('engine-on') !== on) { // the page fades to black, or back to white
@@ -708,9 +726,9 @@ function setEngine(on) {
   }
   document.body.classList.toggle('engine-on', on);
   if (on) {
-    setTimeout(() => { if (engineBtn.getAttribute('aria-pressed') === 'true') lightsOn(mv, parts); }, 150);
+    lightsOn(mv, parts);
   } else {
-    lightsOff(mv);
+    if (wasOn) lightsOff(mv, quick);
   }
 }
 engineBtn.addEventListener('click', () => setEngine(engineBtn.getAttribute('aria-pressed') !== 'true'));

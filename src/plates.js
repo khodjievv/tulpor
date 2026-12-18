@@ -8,6 +8,8 @@ const sceneOf = (mv) => {
   return sym ? mv[sym] : null;
 };
 
+import saved from './plates.json'; // where each car's plates go, worked out once (searching for the spot freezes the page for a second or two)
+
 let texture = null;
 function plateTexture() {
   if (texture) return texture;
@@ -29,14 +31,16 @@ function plateTexture() {
   return texture;
 }
 
-export async function addPlates(mv, frame) {
+export async function addPlates(mv, frame, id) {
   const scene = sceneOf(mv);
   const root = scene?.target;
   if (!root) return;
   try { await document.fonts?.load('900 150px Archivo'); } catch { /* the fallback font will do */ }
   root.updateMatrixWorld(true);
 
-  const box = new Box3().setFromObject(root);
+  // the car alone: model-viewer's own shadow planes hang under the same root and would make it look bigger
+  const box = new Box3();
+  root.traverse((o) => { if (o.isMesh && o.name && !o.material?.isShaderMaterial) box.union(new Box3().setFromObject(o)); });
   const size = box.getSize(new Vector3());
   const center = box.getCenter(new Vector3());
   const L = frame?.L || (size.x > size.z ? 'x' : 'z');
@@ -44,6 +48,19 @@ export async function addPlates(mv, frame) {
   const front = frame?.front || 1;
   const plateW = size[L] * 0.105; // a 520 mm plate on a ~5 m car
   const plateH = plateW * (110 / 520);
+
+  const known = saved[id];
+  if (known && known.every((k) => root.getObjectByName(k.on))) {
+    for (const k of known) {
+      const holder = root.getObjectByName(k.on);
+      // the model's own blank plate: ours takes its place (the mesh stays, so ours still moves with the boot)
+      if (k.hide && holder.material) { holder.material = holder.material.clone(); holder.material.visible = false; }
+      mount(root.localToWorld(new Vector3(...k.p)), k.dir, holder, k.w);
+    }
+    root.updateMatrixWorld(true);
+    scene.queueRender?.();
+    return;
+  }
 
   // only solid paintwork and bumpers count, not glass or lights
   const solid = [];
@@ -109,19 +126,21 @@ export async function addPlates(mv, frame) {
     mount(p, dirSign, hit.object);
   };
 
-  const mount = (p, dirSign, holder) => {
+  function mount(p, dirSign, holder, scale = 1) {
+    if (!known) (window.__plates ||= {})[id] = [...(window.__plates[id] || []), { on: holder.name, dir: dirSign, p: root.worldToLocal(p.clone()).toArray().map((v) => +v.toFixed(4)) }];
     const forward = new Vector3(); forward[L] = dirSign;
     const plate = new Mesh(
       new PlaneGeometry(plateW, plateH),
       new MeshStandardMaterial({ map: plateTexture(), roughness: 0.35, metalness: 0.05 }),
     );
     plate.name = 'tulpor-plate';
+    plate.scale.setScalar(scale);
     plate.position.copy(p);
     plate.lookAt(p.clone().add(forward));
     scene.add(plate);
     plate.updateMatrixWorld(true);
     holder.attach(plate);
-  };
+  }
 
   place(front, 0.3);
   place(-front, 0.4);

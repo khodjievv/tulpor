@@ -122,11 +122,11 @@ export function setupParts(mv, opts = {}) {
       hinge[L] = front > 0 ? b.min[L] : b.max[L];
       hinge.y = b.max.y; hinge[W] = m[W];
       axis[W] = 1; max = 50;
-    } else if (k === 'trunk' && sideTrunk) { // hinged down its right-hand edge, swings out like a door
-      // on the gate's own outer face (not out at the spare wheel), at its right-hand edge
+    } else if (k === 'trunk' && sideTrunk) { // hinged down its left-hand edge (seen from behind), where the model has its hinges; the handle is on the right
+      // on the gate's own outer face, not out at the spare wheel
       hinge[L] = front > 0 ? lidBox.min[L] : lidBox.max[L];
-      hinge.y = m.y; hinge[W] = rightSign > 0 ? lidBox.max[W] : lidBox.min[W];
-      axis.y = 1; max = 115; // swings well past square, out of the way to the right
+      hinge.y = m.y; hinge[W] = rightSign > 0 ? lidBox.min[W] : lidBox.max[W];
+      axis.y = 1; max = 94; // just past square: any further and the spare wheel would hit the corner of the car
     } else if (k === 'trunk') { // hinged along the roof end, swings up
       hinge[L] = front > 0 ? b.max[L] : b.min[L];
       hinge.y = b.max.y; hinge[W] = m[W];

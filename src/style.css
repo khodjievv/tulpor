@@ -643,3 +643,6 @@ body.engine-on {
 .fading :is(.ic, .pill, .tab, .tool, .chip, .cta, .info-btn, .slot span, .card) { transition: none; }
 /* the scroll bar follows along */
 html:has(body.engine-on) { color-scheme: dark; }
+/* at night the floor is part of the 3D scene */
+.floor { transition: opacity .5s ease; }
+.engine-on .floor { opacity: 0; }
