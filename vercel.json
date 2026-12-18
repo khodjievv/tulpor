@@ -1,7 +1,7 @@
 {
   "headers": [
     {
-      "source": "/models/(.*)",
+      "source": "/(models|shade)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",

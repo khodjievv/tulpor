@@ -7,7 +7,11 @@ import { morphCard } from './morph-card.js';
 import { setupParts, animatePart, projectPoints } from './parts.js';
 import { addPlates } from './plates.js';
 import { lightsOn, lightsOff, tintGlass } from './engine.js';
+import { touchUp } from './touch-up.js';
+import { letters, rush } from './lettering.js';
 import { fetchCar, warmCars } from './warm.js';
+import { studioLight, fetchShade, addShade, dressCar, carShapes, sharpen, easeMotion } from './studio.js';
+sharpen();
 
 const $ = (s) => document.querySelector(s);
 const mv = $('#car');
@@ -35,7 +39,7 @@ const svg = (name) => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidd
 const money = (n) => '$' + n.toLocaleString('en-US');
 const pad = (n) => String(n).padStart(2, '0');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const poster = (c) => `/posters/${c.id}.webp?v=2`;
+const poster = (c) => `/posters/${c.id}.webp?v=3`;
 const glbOf = (c) => `${c.glb}?v=${__MODELS__[c.id] || 0}`; // the number changes with the file, so browsers can keep it for good
 
 let carIndex = 0;
@@ -82,7 +86,7 @@ function renderCar() {
   roll($('#make'), car.make);
   $('.title h1').classList.toggle('long', car.make.length > 9);
   roll($('#modelName'), `${car.model} - ${car.year}`);
-  $('#mark').textContent = car.mark;
+  letters($('#mark'), car.mark);
   $('#mark').style.setProperty('--n', Math.max(3, car.mark.length));
   $('#about').textContent = car.about;
   $('#price').innerHTML = `<small>from</small>${money(car.price)}`;
@@ -167,6 +171,7 @@ function showCar(i, { scroll = false, from = null } = {}) {
   renderCar();
   setEngine(false, true);
   if (!firstLoad) colourPage(from);
+  if (!car.still) fetchShade(car.id);
   if (!firstLoad) fetchCar(mv, glbOf(car)); // don't wait for the old car to slide out
   setTimeout(() => { mv.poster = poster(car); mv.src = glbOf(car); }, reduceMotion || firstLoad ? 0 : 420);
 }
@@ -312,11 +317,20 @@ mv.addEventListener('load', () => {
   const size = mv.getDimensions();
   const center = mv.getBoundingBoxCenter();
   box = { size, center, axis: size.x > size.z ? 'x' : 'z' };
+  easeMotion(mv);
+  studioLight(mv, box.axis);
+  const shapes = car.still ? null : carShapes(mv); // before the doors are regrouped
   // a 'still' car is shown exactly as its author made it: nothing opens and nothing is changed
   if (car.still) parts = null;
   else try { parts = setupParts(mv, { coach: !!car?.coach, coachFront: !!car?.coachFront, sideTrunk: car?.sideTrunk }); } catch (err) { parts = null; console.warn('parts', err); }
-  if (car.finish) applyFinish(mv, car.finish, car.colour);
+  const paints = car.finish ? applyFinish(mv, car.finish, car.colour) : [];
   if (car?.tint) tintGlass(mv, car.tint);
+  if (shapes) {
+    const mine = car;
+    touchUp(mv, car.id, nose(), leftOf(nose()));
+    dressCar(mv, { flakes: FINISHES[car.finish]?.flakes, paints, unit: Math.max(size.x, size.z) / 5 });
+    addShade(mv, car.id, shapes, () => car === mine);
+  }
   syncPartButtons();
   buildDots();
   buildPoints();
@@ -342,6 +356,7 @@ mv.addEventListener('load', () => {
   setTab(tabIndex);
   if (reduceMotion) mv.jumpCameraToGoal();
   viewer.classList.remove('out');
+  if (!firstLoad) rush();
   requestAnimationFrame(() => viewer.classList.add('in'));
   $('#carLoading').classList.remove('on');
   busy = false;
@@ -358,13 +373,13 @@ mv.addEventListener('load', () => {
 /* ---------- get the other cars ready while this one is on show ---------- */
 const net = navigator.connection;
 const small = matchMedia('(max-width: 860px)').matches || (navigator.deviceMemory || 8) < 4;
-mv.constructor.modelCacheSize = small ? 3 : 10;
+mv.constructor.modelCacheSize = small ? 3 : 6;
 const quiet = async () => { while (busy || locks.size || rideP > 0.02 || document.hidden) await new Promise((ok) => setTimeout(ok, 250)); };
 function warmNext() {
   if (net?.saveData || /2g/.test(net?.effectiveType || '')) return;
   const n = cars.length;
   // the next car first, then the one before, then further out (phones only keep the neighbours)
-  const order = [1, -1, 2, 3, 4, 5, 6, 7, 8].slice(0, small ? 1 : n - 1).map((d) => glbOf(cars[(carIndex + d + n) % n]));
+  const order = [1, -1, 2, 3].slice(0, small ? 1 : 4).map((d) => cars[(carIndex + d + n) % n]).map((c) => (c.still || fetchShade(c.id), glbOf(c)));
   warmCars(mv, [...new Set(order)], quiet);
 }
 mv.addEventListener('progress', (e) => {
@@ -661,7 +676,7 @@ function setRide(p, off, w) {
   for (const d of ride.doors) parts.set(d.k, lerp(d.was, 1, soft(clamp01((p - d.from) / (d.to - d.from)))));
   document.body.classList.toggle('in-car', p > 0.3); // the page's text only belongs outside the car
   // cabins are dark under a roof: lift the exposure as the camera goes in, like a phone camera would
-  mv.exposure = 1.1 + 0.55 * soft(clamp01((p - 0.6) / 0.35));
+  mv.exposure = 1.1 + (0.55 + (car.cabinLight || 0)) * soft(clamp01((p - 0.6) / 0.35));
 }
 function playFilm(to) {
   cancelAnimationFrame(film);
@@ -781,7 +796,7 @@ function goPoint(i) {
   mv.cameraTarget = `${q.p[0]}m ${q.p[1]}m ${q.p[2]}m`;
   mv.cameraOrbit = `${thOf(q)}deg ${Math.acos(q.d[1]) / DEG}deg ${q.r}m`;
   mv.fieldOfView = q.in ? '62deg' : '30deg';
-  mv.exposure = q.in ? 1.55 : 1.1;
+  mv.exposure = q.in ? 1.55 + (car.cabinLight || 0) : 1.1;
 }
 function closePoints(goBack = true) {
   if (!pointsOn) return;
@@ -808,7 +823,7 @@ $('#ptClose').addEventListener('click', () => closePoints());
     raf = Math.abs(goal - now) > 0.3 ? requestAnimationFrame(step) : 0;
   };
   $('.stage').addEventListener('pointermove', (e) => {
-    if (e.pointerType !== 'mouse' || reduceMotion) return;
+    if (e.pointerType !== 'mouse') return;
     goal = -(e.clientX / innerWidth - 0.5) * Math.min(260, innerWidth * 0.16);
     if (!raf) raf = requestAnimationFrame(step);
   });
@@ -898,7 +913,7 @@ for (const b of brandList) {
         { value: money(c.price), label: 'From' },
         { value: spec('drive').value, label: 'Drive', restOnly: true },
       ],
-      scenes: SHOTS.map((t, i) => ({ src: `/cards/${c.id}-${i}.webp`, alt: `${c.make} ${c.model}, ${t}` })),
+      scenes: SHOTS.map((t, i) => ({ src: `/cards/${c.id}-${i}.webp?v=3`, alt: `${c.make} ${c.model}, ${t}` })),
       resumeLabel: 'View in 3D',
       onResume: () => showCar(cars.indexOf(c), { scroll: true }),
       onWarm: () => { if (!net?.saveData) fetchCar(mv, glbOf(c)); },

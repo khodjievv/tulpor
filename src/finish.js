@@ -6,12 +6,12 @@ import { inner } from './night.js';
 // metal: 0 = solid colour, 1 = bare metal. rough: 0 = mirror, 1 = chalk. coat: the clear lacquer on top
 export const FINISHES = {
   lacquer: { name: 'Solid gloss lacquer', metal: 0, rough: 0.42, coat: 1 },
-  candy: { name: 'Candy metallic', metal: 0.82, rough: 0.2, coat: 1 },
-  metallic: { name: 'Gloss metallic', metal: 0.55, rough: 0.27, coat: 1 },
-  pearl: { name: 'Pearl', metal: 0.3, rough: 0.24, coat: 1, sheen: 0.35 },
+  candy: { name: 'Candy metallic', metal: 0.82, rough: 0.2, coat: 1, flakes: { size: 900, amount: 0.16 } },
+  metallic: { name: 'Gloss metallic', metal: 0.55, rough: 0.27, coat: 1, flakes: { size: 800, amount: 0.22 } },
+  pearl: { name: 'Pearl', metal: 0.3, rough: 0.24, coat: 1, sheen: 0.35, flakes: { size: 1100, amount: 0.12 } },
   liquid: { name: 'Liquid metal', metal: 1, rough: 0.13, coat: 1 },
-  satin: { name: 'Satin metallic', metal: 0.97, rough: 0.36, coat: 1 },
-  matte: { name: 'Frozen matte', metal: 0.75, rough: 0.5, coat: 0 },
+  satin: { name: 'Satin metallic', metal: 0.97, rough: 0.36, coat: 1, flakes: { size: 800, amount: 0.12 } },
+  matte: { name: 'Frozen matte', metal: 0.75, rough: 0.4, coat: 0.2, flakes: { size: 800, amount: 0.2 } },
 };
 
 // the colour a mesh really shows: material colour times its texture at the mesh's first point
@@ -62,6 +62,7 @@ export function applyFinish(mv, id, colour) {
     m.roughness = Math.min(1, f.rough / Math.max(rm, 0.05));
     m.metalness = Math.min(1, f.metal / Math.max(mm, 0.05));
     m.clearcoat = f.coat;
+    if (f.coat === 1 && 'specularIntensity' in m) m.specularIntensity = 0.25; // the lacquer on top does the mirroring
     if ('iridescence' in m) {
       m.iridescence = f.sheen || 0;
       if (f.sheen) { m.iridescenceIOR = 1.6; m.iridescenceThicknessRange = [180, 420]; }

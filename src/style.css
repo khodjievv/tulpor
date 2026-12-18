@@ -789,3 +789,23 @@ html:has(body.engine-on), html:has(body.tint:not(.tint-light)) { color-scheme: d
 
 /* ---------- the film into the car needs only a short stretch of scrolling ---------- */
 @media (min-width: 861px) { .hero-scroll { height: 170vh; } .no-ride .hero-scroll { height: auto; } }
+
+/* ---------- the big name glides past behind the car (src/lettering.js) ---------- */
+.mark {
+  left: 0; right: 0; width: auto; overflow: hidden; line-height: 1.16;
+  font-size: clamp(84px, 17.5vw, 330px);
+  transform: translate(0, -50%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent); mask-image: linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent);
+}
+.mk-track { display: flex; width: max-content; will-change: transform; transform: translateZ(0); }
+.mk-w { flex: none; padding: 0 .2em 0 0; color: transparent; }
+.mk-solid {
+  -webkit-background-clip: text; background-clip: text;
+  background-image: linear-gradient(105deg, transparent 44%, color-mix(in srgb, var(--paper) 75%, transparent) 50%, transparent 56%), linear-gradient(180deg, var(--ink) 34%, color-mix(in srgb, var(--ink) 52%, var(--paper)) 88%);
+  background-size: 300% 100%, 100% 100%; background-repeat: no-repeat; background-position: 130% 0, 0 0;
+  animation: mkShine 7s linear infinite !important;
+}
+.mk-line { -webkit-text-stroke: 2px color-mix(in srgb, var(--ink) 62%, var(--paper)); }
+@keyframes mkShine { 0% { background-position: 130% 0, 0 0; } 24%, 100% { background-position: -30% 0, 0 0; } }
+.viewer.out .mark { opacity: 0; transition: opacity .35s ease !important; }
+.viewer.in .mark { transition: opacity .9s ease !important; }

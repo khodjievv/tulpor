@@ -95,6 +95,14 @@ export function setupParts(mv, opts = {}) {
   if (sideTrunk) {
     const lid = boxOf(groups.trunk);
     lidBox = lid;
+    if (opts.sideTrunk === 'right') { // the spare wheel belongs to this gate: take the hinge from its widest panel, not from the wheel
+      let best = 0;
+      for (const top of groups.trunk) top.traverse((o) => {
+        if (!o.isMesh) return;
+        const b = boxOf([o]), area = (b.max[W] - b.min[W]) * (b.max.y - b.min.y);
+        if (area > best) { best = area; lidBox = b; }
+      });
+    }
     const taken = new Set();
     for (const objs of Object.values(groups)) for (const o of objs) o.traverse((c) => taken.add(c));
     const back = front > 0 ? lid.min[L] : lid.max[L];

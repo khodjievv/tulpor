@@ -229,6 +229,7 @@ export const cars = [
     body: 'Coupe',
     price: 102000,
     glb: '/models/cayman.glb',
+    seat: -0.045, // eyes a little further from the wheel
     finish: 'liquid', // see finish.js
     front: 1,
     side: -1,
@@ -418,6 +419,7 @@ export const cars = [
     body: 'SUV',
     price: 85000,
     glb: '/models/defender.glb',
+    cabinLight: 1.5, // black cabin under a full roof: the camera opens up more inside
     finish: 'satin', // see finish.js
     front: 1,
     side: -1,
