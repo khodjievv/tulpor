@@ -57,6 +57,7 @@ export const cars = [
     body: 'SUV',
     price: 160500,
     glb: '/models/maybach.glb',
+    tint: /^gls_(sunroof|doorglass_R[LR])/, // its rear glass came as a mirror
     front: 1,
     side: -1,
     about: 'The most luxurious SUV Mercedes builds. Two-tone paint, a chrome Maybach grille and rear seats that recline like first class.',
@@ -189,9 +190,8 @@ export const cars = [
     body: 'Coupe',
     price: 345000,
     glb: '/models/contgt.glb',
-    nose: 1, // built facing the other way: tells the poster maker where the nose is
     front: 1,
-    side: 1,
+    side: -1,
     about: 'The fastest Continental yet: a hand-built grand tourer with a plug-in hybrid V8 and 782 horsepower.',
     story: [
       ['782 hp hybrid V8', 'A 4.0-litre twin-turbo V8 and an electric motor give 782 hp and 1,000 Nm, 0 to 100 km/h in 3.2 seconds.', 'Up to 80 km electric range'],

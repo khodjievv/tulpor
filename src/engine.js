@@ -119,3 +119,17 @@ export function lightsOff(mv) {
   flares = [];
   sceneOf(mv)?.queueRender?.();
 }
+
+// some models ship mirror-like window glass: make the named meshes real tinted glass you can see through
+export function tintGlass(mv, re) {
+  const scene = sceneOf(mv);
+  scene?.target?.traverse((o) => {
+    if (!o.isMesh || !re.test(o.name)) return;
+    const m = o.material.clone();
+    m.map = m.metalnessMap = m.roughnessMap = null;
+    m.color = new Color(0x0b0c0e);
+    m.metalness = 0; m.roughness = 0.05; m.transparent = true; m.opacity = 0.6; m.depthWrite = false;
+    o.material = m;
+  });
+  scene?.queueRender();
+}

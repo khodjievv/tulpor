@@ -2,7 +2,7 @@ import '@google/model-viewer';
 import { cars, TABS } from './cars.js';
 import { setupParts, animatePart, projectPoints } from './parts.js';
 import { addPlates } from './plates.js';
-import { lightsOn, lightsOff } from './engine.js';
+import { lightsOn, lightsOff, tintGlass } from './engine.js';
 
 const $ = (s) => document.querySelector(s);
 const mv = $('#car');
@@ -284,6 +284,7 @@ mv.addEventListener('load', () => {
   const center = mv.getBoundingBoxCenter();
   box = { size, center, axis: size.x > size.z ? 'x' : 'z' };
   try { parts = setupParts(mv, { coach: !!car?.coach, coachFront: !!car?.coachFront, sideTrunk: !!car?.sideTrunk }); } catch (err) { parts = null; console.warn('parts', err); }
+  if (car?.tint) tintGlass(mv, car.tint);
   syncPartButtons();
   buildDots();
   setTimeout(() => addPlates(mv, parts).catch((err) => console.warn('plates', err)), 60);
@@ -694,10 +695,17 @@ addEventListener('resize', () => { rideP = -1; requestAnimationFrame(onScroll); 
 
 /* ---------- start engine: head, tail and running lights on (no sound) ---------- */
 const engineBtn = $('#engineBtn');
+var fadeTimer; // var: setEngine may run before this line
 function setEngine(on) {
   const engineBtn = $('#engineBtn'); // may run before the line above, while the first car loads
   engineBtn.setAttribute('aria-pressed', String(on));
   engineBtn.querySelector('span').textContent = on ? 'Stop engine' : 'Start engine';
+  if (document.body.classList.contains('engine-on') !== on) { // the page fades to black, or back to white
+    document.body.classList.add('fading');
+    clearTimeout(fadeTimer);
+    fadeTimer = setTimeout(() => document.body.classList.remove('fading'), 1200);
+    document.querySelector('meta[name="theme-color"]').content = on ? '#000000' : '#eceef1';
+  }
   document.body.classList.toggle('engine-on', on);
   if (on) {
     setTimeout(() => { if (engineBtn.getAttribute('aria-pressed') === 'true') lightsOn(mv, parts); }, 150);
