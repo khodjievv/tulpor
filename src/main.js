@@ -1,3 +1,4 @@
+import { makePaint } from './paint.js';
 import '@google/model-viewer';
 import { cars, BRANDS, TABS } from './cars.js';
 import details from './details.json'; // where each car's numbered points go (made by tools/points.html)
@@ -131,8 +132,28 @@ function setTab(i) {
   mv.cameraTarget = 'auto auto auto';
 }
 
+/* ---------- the showroom takes the colour of the car ---------- */
+const paint = makePaint($('#paint'));
+let colourTimer;
+const pageColour = () => car.page || '#eceef1';
+function colourPage(source) {
+  const b = document.body, hex = car.page;
+  const [r, g, bl] = hex ? [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) : [255, 255, 255];
+  const light = r * 0.299 + g * 0.587 + bl * 0.114 > 150;
+  paint.pour(hex, source);
+  b.classList.add('fading', 'pouring');
+  clearTimeout(colourTimer);
+  colourTimer = setTimeout(() => b.classList.remove('fading', 'pouring'), 1700);
+  if (hex) b.style.setProperty('--car', hex);
+  b.classList.toggle('tint', !!hex);
+  b.classList.toggle('tint-light', !!hex && light);
+  document.querySelector('meta[name="theme-color"]').content = pageColour();
+}
+// full screen shows only the stage, so the paint moves in with it
+document.addEventListener('fullscreenchange', () => (document.fullscreenElement?.matches('.stage') ? document.fullscreenElement : $('.hero')).prepend($('#paint')));
+
 /* ---------- switching cars: old one slides out, new one slides in ---------- */
-function showCar(i, { scroll = false } = {}) {
+function showCar(i, { scroll = false, from = null } = {}) {
   i = (i + cars.length) % cars.length;
   if (busy || (i === carIndex && !firstLoad)) { if (scroll) scrollTo({ top: 0, behavior: 'smooth' }); return; }
   busy = true;
@@ -145,6 +166,7 @@ function showCar(i, { scroll = false } = {}) {
   lock('load');
   renderCar();
   setEngine(false, true);
+  if (!firstLoad) colourPage(from);
   if (!firstLoad) fetchCar(mv, glbOf(car)); // don't wait for the old car to slide out
   setTimeout(() => { mv.poster = poster(car); mv.src = glbOf(car); }, reduceMotion || firstLoad ? 0 : 420);
 }
@@ -677,7 +699,7 @@ function endRide() {
   setTimeout(() => { if (!ride && !inside && !tour && !pointsOn) normalLimits(); }, 900);
 }
 let holdY = 0, skipRide = 0;
-if (import.meta.env.DEV) window.__film = { start: startRide, set: setRide, end: endRide, show: showCar }; // for checking every car
+if (import.meta.env.DEV) window.__film = { start: startRide, set: setRide, end: endRide, show: showCar, paint }; // for checking every car
 const rideTop = () => scrollY + rideWrap.getBoundingClientRect().top;
 const rideSpan = () => rideWrap.getBoundingClientRect().height - innerHeight; // on-screen pixels, so page zoom does not matter
 function onScroll() {
@@ -805,7 +827,7 @@ function setEngine(on, quick = false) {
     document.body.classList.add('fading');
     clearTimeout(fadeTimer);
     fadeTimer = setTimeout(() => document.body.classList.remove('fading'), 1200);
-    document.querySelector('meta[name="theme-color"]').content = on ? '#000000' : '#eceef1';
+    document.querySelector('meta[name="theme-color"]').content = on ? '#000000' : pageColour();
   }
   document.body.classList.toggle('engine-on', on);
   if (on) {
@@ -817,13 +839,13 @@ function setEngine(on, quick = false) {
 engineBtn.addEventListener('click', () => setEngine(engineBtn.getAttribute('aria-pressed') !== 'true'));
 document.addEventListener('visibilitychange', () => { if (document.hidden) setEngine(false); });
 
-$('#carPrev').addEventListener('click', () => showCar(carIndex - 1));
-$('#carNextBtn').addEventListener('click', () => showCar(carIndex + 1));
+$('#carPrev').addEventListener('click', (e) => showCar(carIndex - 1, { from: e.currentTarget }));
+$('#carNextBtn').addEventListener('click', (e) => showCar(carIndex + 1, { from: e.currentTarget }));
 addEventListener('keydown', (e) => {
   if (e.target.closest('input, select, textarea, [role="tab"]')) return;
   if (scrollY > innerHeight * 0.6) return;
-  if (e.key === 'ArrowRight') showCar(carIndex + 1);
-  if (e.key === 'ArrowLeft') showCar(carIndex - 1);
+  if (e.key === 'ArrowRight') showCar(carIndex + 1, { from: $('#carNextBtn') });
+  if (e.key === 'ArrowLeft') showCar(carIndex - 1, { from: $('#carPrev') });
 });
 
 /* ---------- side tabs ---------- */

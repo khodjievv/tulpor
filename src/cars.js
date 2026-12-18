@@ -51,6 +51,7 @@ export const cars = [
   },
   {
     id: 'maybach',
+    page: '#1b1c20', // the showroom turns this colour (no page colour = white)
     make: 'Mercedes-Maybach',
     model: 'GLS 600',
     year: 2022,
@@ -74,6 +75,7 @@ export const cars = [
   },
   {
     id: 'ghost',
+    page: '#686c72', // the showroom turns this colour (no page colour = white)
     make: 'Rolls-Royce',
     model: 'Ghost',
     year: 2021,
@@ -99,6 +101,7 @@ export const cars = [
 
   {
     id: 'dawn',
+    page: '#34475a', // the showroom turns this colour (no page colour = white)
     make: 'Rolls-Royce',
     model: 'Dawn',
     year: 2016,
@@ -122,6 +125,7 @@ export const cars = [
   },
   {
     id: 'db11',
+    page: '#0d4a33', // the showroom turns this colour (no page colour = white)
     make: 'Aston Martin',
     model: 'DB11',
     year: 2018,
@@ -146,6 +150,7 @@ export const cars = [
 
   {
     id: 'xb7',
+    page: '#1a3c98', // the showroom turns this colour (no page colour = white)
     make: 'BMW Alpina',
     model: 'XB7',
     year: 2021,
@@ -169,6 +174,7 @@ export const cars = [
 
   {
     id: 'urus',
+    page: '#f0c20a', // the showroom turns this colour (no page colour = white)
     make: 'Lamborghini',
     model: 'Urus',
     year: 2019,
@@ -192,6 +198,7 @@ export const cars = [
 
   {
     id: 'contgt',
+    page: '#2d2825', // the showroom turns this colour (no page colour = white)
     make: 'Bentley',
     model: 'Continental GT Speed',
     year: 2025,
@@ -214,6 +221,7 @@ export const cars = [
   },
   {
     id: 'cayman',
+    page: '#5a6067', // the showroom turns this colour (no page colour = white)
     make: 'Porsche',
     model: '718 Cayman GT4',
     year: 2020,
@@ -236,6 +244,7 @@ export const cars = [
   },
   {
     id: 'gls',
+    page: '#e4e2dc', // the showroom turns this colour (no page colour = white)
     make: 'Mercedes-Benz',
     model: 'GLS 450',
     year: 2021,
@@ -258,6 +267,7 @@ export const cars = [
   },
   {
     id: 'purosangue',
+    page: '#8c0f19', // the showroom turns this colour (no page colour = white)
     make: 'Ferrari',
     model: 'Purosangue',
     year: 2023,
@@ -282,6 +292,7 @@ export const cars = [
   },
   {
     id: 'roma',
+    page: '#212227', // the showroom turns this colour (no page colour = white)
     make: 'Ferrari',
     model: 'Roma',
     year: 2020,
@@ -305,6 +316,7 @@ export const cars = [
   },
   {
     id: 'sf90',
+    page: '#efc61c', // the showroom turns this colour (no page colour = white)
     make: 'Ferrari',
     model: 'SF90 Spider',
     year: 2021,
@@ -327,6 +339,7 @@ export const cars = [
   },
   {
     id: 'portofino',
+    page: '#c9131c', // the showroom turns this colour (no page colour = white)
     make: 'Ferrari',
     model: 'Portofino',
     year: 2018,
@@ -350,6 +363,7 @@ export const cars = [
   },
   {
     id: 'laferrari',
+    page: '#131316', // the showroom turns this colour (no page colour = white)
     make: 'Ferrari',
     model: 'LaFerrari',
     year: 2013,
@@ -372,6 +386,7 @@ export const cars = [
   },
   {
     id: 'm4',
+    page: '#1b567d', // the showroom turns this colour (no page colour = white)
     make: 'BMW',
     model: 'M4 Competition',
     year: 2021,
@@ -395,6 +410,7 @@ export const cars = [
   },
   {
     id: 'defender',
+    page: '#43474a', // the showroom turns this colour (no page colour = white)
     make: 'Land Rover',
     model: 'Defender 130 Outbound',
     year: 2024,
