@@ -20,7 +20,7 @@ const TRUNK = /(tailgate|trunk|(?:^|[^a-z])boot(?:[^a-z]|$)|liftgate|bagaj)/i;
 
 function keyOf(name) {
   if (/^(trigger|target)_/i.test(name)) return null; // empty helper nodes in game rips
-  const d6 = name.match(/^Door([LR])[A-Z]/); if (d6) return 'F' + d6[1]; const d5 = name.match(DOOR5);
+  const d7 = name.match(/^(left|right)[ _]door[ _]pivot/i); if (d7) return 'F' + (d7[1][0].toLowerCase() === 'l' ? 'L' : 'R'); const d6 = name.match(/^Door([LR])[A-Z]/); if (d6) return 'F' + d6[1]; const d5 = name.match(DOOR5);
   if (d5) return (d5[1].toLowerCase() === 'front' ? 'F' : 'R') + (d5[2].toLowerCase() === 'left' ? 'L' : 'R');
   const d = name.match(DOOR) || name.match(DOOR0);
   if (d) return { fl: 'FL', fr: 'FR', rl: 'RL', rr: 'RR', bl: 'RL', br: 'RR' }[d[1].toLowerCase()];
