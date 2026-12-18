@@ -1,5 +1,8 @@
 import '@google/model-viewer';
-import { cars, TABS } from './cars.js';
+import { cars, BRANDS, TABS } from './cars.js';
+import details from './details.json'; // where each car's numbered points go (made by tools/points.html)
+import { FINISHES, applyFinish } from './finish.js';
+import { morphCard } from './morph-card.js';
 import { setupParts, animatePart, projectPoints } from './parts.js';
 import { addPlates } from './plates.js';
 import { lightsOn, lightsOff, tintGlass } from './engine.js';
@@ -31,7 +34,7 @@ const svg = (name) => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidd
 const money = (n) => '$' + n.toLocaleString('en-US');
 const pad = (n) => String(n).padStart(2, '0');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const poster = (c) => `/posters/${c.id}.webp`;
+const poster = (c) => `/posters/${c.id}.webp?v=2`;
 const glbOf = (c) => `${c.glb}?v=${__MODELS__[c.id] || 0}`; // the number changes with the file, so browsers can keep it for good
 
 let carIndex = 0;
@@ -97,7 +100,6 @@ function renderCar() {
     </article>`;
   }).join('');
 
-  document.querySelectorAll('.card').forEach((c) => c.classList.toggle('current', c.dataset.car === car.id));
   $('#fCar').value = car.id;
 }
 
@@ -112,6 +114,7 @@ function setTab(i) {
   tabIndex = i;
   zoomLevel = 1;
   lockFor('glide', 1300);
+  if (pointsOn) closePoints(false);
   if (tour) stopTour();
   if (inside) { exitInside(false); setTimeout(normalLimits, 900); }
   document.querySelectorAll('.tab').forEach((b) => {
@@ -160,17 +163,17 @@ function nose() {
   const s = (box.axis === 'x' ? 1 : -1) * car.side;
   return box.axis === 'x' ? { x: s, z: 0 } : { x: 0, z: s };
 }
-const leftOf = (n) => ({ x: n.z, z: -n.x }); // driver's side (left-hand drive)
+const leftOf = (n) => (car.rhd ? { x: -n.z, z: n.x } : { x: n.z, z: -n.x }); // the driver's side
 const thetaOf = (d) => (Math.atan2(d.x, d.z) * 180) / Math.PI;
 // where the driver's eyes are: front row, left seat, about two thirds up
 function cabinPoint() {
   const { size, center, axis } = box;
   const n = nose(), l = leftOf(n);
-  const len = axis === 'x' ? size.x : size.z, wid = axis === 'x' ? size.z : size.x;
+  const len = axis === 'x' ? size.x : size.z, wid = axis === 'x' ? size.z : size.x, f = 0.02 + (car.seat || 0);
   return {
-    x: center.x + n.x * len * 0.02 + l.x * wid * 0.17,
+    x: center.x + n.x * len * f + l.x * wid * 0.17,
     y: center.y - size.y / 2 + size.y * 0.72,
-    z: center.z + n.z * len * 0.02 + l.z * wid * 0.17,
+    z: center.z + n.z * len * f + l.z * wid * 0.17,
   };
 }
 // the four seats: where a person's eyes are in each, and where the circle sits to move there (the headrest)
@@ -180,12 +183,12 @@ function seatPoints() {
   const n = nose(), l = leftOf(n);
   const len = axis === 'x' ? size.x : size.z, wid = axis === 'x' ? size.z : size.x;
   const eyeY = center.y - size.y / 2 + size.y * 0.72;
+  const back = car.seat || 0;
   const at = (fwd, side) => ({ x: center.x + n.x * len * fwd + l.x * wid * side, y: eyeY, z: center.z + n.z * len * fwd + l.z * wid * side });
   return [
-    { key: 'driver', eye: at(0.02, 0.17) },
-    { key: 'passenger', eye: at(0.02, -0.17) },
-    { key: 'rearL', eye: at(-0.24, 0.18) },
-    { key: 'rearR', eye: at(-0.24, -0.18) },
+    { key: 'driver', eye: at(0.02 + back, 0.17) },
+    { key: 'passenger', eye: at(0.02 + back, -0.17) },
+    ...(+car.specs[0].value > 2 ? [{ key: 'rearL', eye: at(-0.24, 0.18) }, { key: 'rearR', eye: at(-0.24, -0.18) }] : []),
   ].map((q) => ({ ...q, head: { ...q.eye, y: eyeY - size.y * 0.1 } }));
 }
 // a camera distance that is "inside" whatever units the model uses (some cars are in centimetres)
@@ -220,7 +223,8 @@ function endPose() {
 }
 
 function playTour(ms = 6500) {
-  if (!box) return; // the user asked for this film, so it plays even with reduced motion on
+  if (!box || ride) return; // the user asked for this film, so it plays even with reduced motion on
+  closePoints(false);
   stopTour();
   exitInside(false);
   normalLimits();
@@ -286,15 +290,24 @@ mv.addEventListener('load', () => {
   const size = mv.getDimensions();
   const center = mv.getBoundingBoxCenter();
   box = { size, center, axis: size.x > size.z ? 'x' : 'z' };
-  try { parts = setupParts(mv, { coach: !!car?.coach, coachFront: !!car?.coachFront, sideTrunk: !!car?.sideTrunk }); } catch (err) { parts = null; console.warn('parts', err); }
+  // a 'still' car is shown exactly as its author made it: nothing opens and nothing is changed
+  if (car.still) parts = null;
+  else try { parts = setupParts(mv, { coach: !!car?.coach, coachFront: !!car?.coachFront, sideTrunk: car?.sideTrunk }); } catch (err) { parts = null; console.warn('parts', err); }
+  if (car.finish) applyFinish(mv, car.finish, car.colour);
   if (car?.tint) tintGlass(mv, car.tint);
   syncPartButtons();
   buildDots();
-  setTimeout(() => addPlates(mv, parts, car.id).catch((err) => console.warn('plates', err)), 60);
+  buildPoints();
+  engineBtn.hidden = !!car.still;
+  document.body.classList.toggle('no-ride', !!car.still);
+  if (!car.still) setTimeout(() => addPlates(mv, parts, car.id).catch((err) => console.warn('plates', err)), 60);
+  cancelAnimationFrame(film); film = 0;
   ride = null;
-  rideP = -1;
+  rideP = 0;
+  unlock('ride');
+  mv.exposure = 1.1;
   rideDone = scrollY > 40; // a new car loaded further down the page waits outside until you are back at the top
-  document.body.classList.remove('riding');
+  document.body.classList.remove('riding', 'in-car');
   stopTour();
   if (inside) exitInside(false);
   normalLimits();
@@ -323,7 +336,7 @@ mv.addEventListener('load', () => {
 /* ---------- get the other cars ready while this one is on show ---------- */
 const net = navigator.connection;
 const small = matchMedia('(max-width: 860px)').matches || (navigator.deviceMemory || 8) < 4;
-mv.constructor.modelCacheSize = small ? 3 : cars.length;
+mv.constructor.modelCacheSize = small ? 3 : 10;
 const quiet = async () => { while (busy || locks.size || rideP > 0.02 || document.hidden) await new Promise((ok) => setTimeout(ok, 250)); };
 function warmNext() {
   if (net?.saveData || /2g/.test(net?.effectiveType || '')) return;
@@ -404,6 +417,7 @@ function syncPartButtons() {
 }
 function lookAtPart(key) {
   if (!box || ride) return;
+  closePoints(false);
   stopTour();
   if (inside) exitInside(false);
   const n = nose(), l = leftOf(n);
@@ -470,7 +484,7 @@ function setNear(d) {
 }
 $('.stage').addEventListener('pointermove', (e) => {
   cur.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
-  if (e.pointerType !== 'mouse' || locks.size) { setNear(null); return; }
+  if (e.pointerType !== 'mouse' || locks.size || pointsOn) { setNear(null); return; }
   if (ride) { setNear(seated() ? nearestSeat(e) : null); return; }
   let best = null, bestD = 70;
   for (const d of dots) {
@@ -483,7 +497,7 @@ $('.stage').addEventListener('pointermove', (e) => {
 });
 $('.stage').addEventListener('pointerleave', () => setNear(null));
 // in the car: the other seats work like the doors; the circle appears on a seat, one press moves you there
-const seated = () => ride && rideP >= 0.93 && box;
+const seated = () => ride && rideP >= 1 && !film && box;
 const seatTargets = new Map();
 function nearestSeat(e) {
   const all = seatPoints().filter((q) => q.key !== seatKey);
@@ -502,7 +516,6 @@ function goSeat(key) {
   const q = seatPoints().find((s) => s.key === key);
   if (!q || !ride) return;
   seatKey = key;
-  ride[3] = { ...ride[3], t: q.eye }; // scrolling keeps you in this seat
   const o = mv.getCameraOrbit();
   mv.cameraTarget = `${q.eye.x}m ${q.eye.y}m ${q.eye.z}m`;
   mv.cameraOrbit = `${forwardTheta()}deg ${(o.phi * 180) / Math.PI}deg ${tiny()}m`; // sit down facing forward
@@ -522,6 +535,7 @@ $('.stage').addEventListener('pointerdown', (e) => {
 // keep every dot pinned to its part as the camera moves
 (function pinDots() {
   requestAnimationFrame(pinDots);
+  if (!document.hidden && box) pinPoints();
   if (!dots.length || !parts?.screen || document.hidden) return;
   const r = { width: mv.clientWidth, height: mv.clientHeight }; // layout pixels (the page may be zoomed)
   for (const s of parts.screen()) {
@@ -536,162 +550,231 @@ viewer.addEventListener('keydown', (e) => {
   if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleDot(b); }
 });
 
-/* ---------- scroll ride: the doors open and the camera climbs into the driver's seat ---------- */
+/* ---------- the film into the car: one scroll down plays it, one scroll up plays it backwards ---------- */
+// It runs on its own clock, so it is equally smooth with any mouse or touchpad. The camera flies one
+// unbroken curve: round the nose, along the driver's side, through the open door, onto the seat.
 const rideWrap = $('#heroScroll');
-const rideOK = () => matchMedia('(min-width: 861px)').matches; // scroll-driven, so it only moves when the visitor scrolls
-let ride = null;
-let rideP = -1;
+const rideOK = () => matchMedia('(min-width: 861px)').matches && !car.still;
+const FILM_IN = 4600, FILM_OUT = 3000;
+let ride = null; // { keys, doors }: the curve of this ride
+let rideP = 0; // where on the curve the camera is: 0 = outside, 1 = in the seat
+let film = 0; // running animation frame id
+let rideDone = false;
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
-const angTo = (a, b) => a + ((((b - a) % 360) + 540) % 360) - 180; // b, moved to the turn nearest a
-function mixPose(a, b, t) {
-  const th = angTo(a.th, b.th);
-  return {
-    t: { x: lerp(a.t.x, b.t.x, t), y: lerp(a.t.y, b.t.y, t), z: lerp(a.t.z, b.t.z, t) },
-    th: lerp(a.th, th, t), ph: lerp(a.ph, b.ph, t),
-    r: a.r * (b.r / a.r) ** t, // even speed from far away to inside
-    fov: lerp(a.fov, b.fov, t),
+const DOORS = ['FL', 'FR', 'RL', 'RR'];
+
+// a smooth curve through keys at uneven times: no stop at any key, gentle at both ends
+function curve(keys, pick) {
+  const n = keys.length, v = keys.map(pick), t = keys.map((k) => k.t);
+  const m = v.map((_, i) => (i === 0 || i === n - 1 ? 0 : ((v[i + 1] - v[i]) / (t[i + 1] - t[i]) * (t[i] - t[i - 1]) + (v[i] - v[i - 1]) / (t[i] - t[i - 1]) * (t[i + 1] - t[i])) / (t[i + 1] - t[i - 1])));
+  return (p) => {
+    let i = 0;
+    while (i < n - 2 && p > t[i + 1]) i++;
+    const h = t[i + 1] - t[i], s = clamp01((p - t[i]) / h), s2 = s * s, s3 = s2 * s;
+    return v[i] * (2 * s3 - 3 * s2 + 1) + m[i] * h * (s3 - 2 * s2 + s) + v[i + 1] * (3 * s2 - 2 * s3) + m[i + 1] * h * (s3 - s2);
   };
 }
-// doors glide towards where the scroll says they should be, so wheel steps never make them jump
-let driverDoor = null;
-const doorGoal = {};
-let doorT = performance.now();
-(function smoothDoors(now) {
-  requestAnimationFrame(smoothDoors);
-  const dt = Math.min(0.1, ((now || performance.now()) - doorT) / 1000);
-  doorT = now || performance.now();
-  if (!ride || !parts?.has('doors')) return;
-  const k = 1 - Math.exp(-dt / 0.22);
-  for (const [key, goal] of Object.entries(doorGoal)) {
-    const cur = parts.get(key);
-    if (Math.abs(goal - cur) > 0.0005) parts.set(key, cur + (goal - cur) * k);
-  }
-})();
-let rideDone = false;
+const DEG = Math.PI / 180;
+// the camera as an eye and the way it looks (th, ph: model-viewer's angles, pointing from the target back to the eye)
+function camPose() {
+  const o = mv.getCameraOrbit(), g = mv.getCameraTarget();
+  const s = Math.sin(o.phi);
+  return { x: g.x + o.radius * s * Math.sin(o.theta), y: g.y + o.radius * Math.cos(o.phi), z: g.z + o.radius * s * Math.cos(o.theta), th: o.theta / DEG, ph: o.phi / DEG, r: o.radius, fov: mv.getFieldOfView() };
+}
+function setCam(q) {
+  const s = Math.sin(q.ph * DEG);
+  mv.cameraTarget = `${q.x - q.r * s * Math.sin(q.th * DEG)}m ${q.y - q.r * Math.cos(q.ph * DEG)}m ${q.z - q.r * s * Math.cos(q.th * DEG)}m`;
+  mv.cameraOrbit = `${q.th}deg ${q.ph}deg ${q.r}m`;
+  mv.fieldOfView = `${q.fov}deg`;
+  mv.jumpCameraToGoal();
+}
 function startRide() {
-  driverDoor = null;
-  seatKey = 'driver';
-  for (const key in doorGoal) delete doorGoal[key];
+  closePoints(false);
   stopTour();
   if (inside) exitInside(false);
-  const o = mv.getCameraOrbit(), tg = mv.getCameraTarget();
-  const from = { t: { x: tg.x, y: tg.y, z: tg.z }, th: (o.theta * 180) / Math.PI, ph: (o.phi * 180) / Math.PI, r: o.radius, fov: mv.getFieldOfView() };
+  seatKey = 'driver';
+  const from = camPose();
   const n = nose(), l = leftOf(n), seat = cabinPoint(), c = box.center;
-  const wid = box.axis === 'x' ? box.size.z : box.size.x;
-  ride = [
-    from,
-    { t: { x: c.x, y: c.y, z: c.z }, th: thetaOf({ x: l.x + n.x * 0.9, z: l.z + n.z * 0.9 }), ph: 72, r: from.r * 0.95, fov: 24 },
-    { t: seat, th: thetaOf({ x: l.x + n.x * 0.3, z: l.z + n.z * 0.3 }), ph: 80, r: wid * 1.15, fov: 42 }, // just outside the open front door
-    { t: seat, th: forwardTheta(), ph: 87, r: tiny(), fov: 72 },
-  ];
+  const len = box.axis === 'x' ? box.size.x : box.size.z, wid = box.axis === 'x' ? box.size.z : box.size.x;
+  const floorY = c.y - box.size.y / 2;
+  const pos = (f, s, h) => ({ x: c.x + n.x * len * f + l.x * wid * s, y: floorY + box.size.y * h, z: c.z + n.z * len * f + l.z * wid * s });
+  const add = (p, f, s, y = 0) => ({ x: p.x + n.x * len * f + l.x * wid * s, y: p.y + box.size.y * y, z: p.z + n.z * len * f + l.z * wid * s });
+  // which side the picture shows now: the camera goes round the nose only when the driver's door is on the far side
+  const side = (from.x - c.x) * l.x + (from.z - c.z) * l.z;
+  const fwd = (from.x - c.x) * n.x + (from.z - c.z) * n.z;
+  const keys = [{ t: 0, eye: from, look: mv.getCameraTarget(), fov: from.fov }];
+  if (side < wid * 0.6) {
+    if (fwd < len * 0.7) keys.push({ t: 0.2, eye: pos(1.12, -1.35, 0.95), look: pos(0.06, 0, 0.45), fov: 27 });
+    keys.push({ t: 0.4, eye: pos(1.12, 0.85, 0.86), look: pos(0.08, 0.1, 0.48), fov: 33 });
+  } else keys.push({ t: 0.36, eye: pos(0.62, 1.75, 0.9), look: pos(0.05, 0.1, 0.5), fov: 33 });
+  const coach = car.coachFront ? 1 : -1; // go in on the open side of the door
+  keys.push(
+    { t: 0.64, eye: add(seat, 0.04 * coach + 0.03, 1.12, 0.06), look: add(seat, 0.05, -0.05, -0.04), fov: 50 },
+    { t: 0.83, eye: add(seat, 0.02 * coach, 0.42, 0.02), look: add(seat, 0.26, -0.12, -0.1), fov: 62 },
+    { t: 1, eye: seat, look: add(seat, 0.5, 0, -0.06), fov: 72 },
+  );
+  let th0 = from.th;
+  for (const k of keys) {
+    const d = { x: k.eye.x - k.look.x, y: k.eye.y - k.look.y, z: k.eye.z - k.look.z }, r = Math.hypot(d.x, d.y, d.z);
+    const th = k.t === 0 ? from.th : k.t === 1 ? forwardTheta() : Math.atan2(d.x, d.z) / DEG;
+    k.th = th0 = th0 + ((((th - th0) % 360) + 540) % 360) - 180; // the short way round
+    k.ph = k.t === 0 ? from.ph : k.t === 1 ? 87 : Math.acos(d.y / r) / DEG;
+    k.lr = Math.log(k.t === 0 ? from.r : k.t === 1 ? tiny() : Math.min(r, from.r));
+  }
+  const f = Object.fromEntries([['x', (k) => k.eye.x], ['y', (k) => k.eye.y], ['z', (k) => k.eye.z], ['th', (k) => k.th], ['ph', (k) => k.ph], ['lr', (k) => k.lr], ['fov', (k) => k.fov]].map(([name, pick]) => [name, curve(keys, pick)]));
+  // the front door on the seat's side opens a moment before the others
+  const front = parts?.has('doors') ? parts.list().find((d) => (d.key === 'FL' || d.key === 'FR') && d.normal.x * l.x + d.normal.z * l.z > 0)?.key : null;
+  ride = {
+    pose: (p) => ({ x: f.x(p), y: f.y(p), z: f.z(p), th: f.th(p), ph: f.ph(p), r: Math.exp(f.lr(p)), fov: f.fov(p) }),
+    doors: DOORS.filter((k) => parts?.has(k)).map((k) => ({ k, was: parts.get(k), from: k === front ? 0.28 : 0.36, to: k === front ? 0.62 : 0.72 })),
+  };
   looseLimits();
-  mv.interpolationDecay = 260; // the camera trails the scroll a little, so the ride stays smooth
   document.body.classList.add('riding');
 }
+function setRide(p, off, w) {
+  rideP = p;
+  const q = ride.pose(p);
+  if (off && w > 0) for (const k in off) q[k] += off[k] * w;
+  setCam(q);
+  for (const d of ride.doors) parts.set(d.k, lerp(d.was, 1, soft(clamp01((p - d.from) / (d.to - d.from)))));
+  document.body.classList.toggle('in-car', p > 0.3); // the page's text only belongs outside the car
+  // cabins are dark under a roof: lift the exposure as the camera goes in, like a phone camera would
+  mv.exposure = 1.1 + 0.55 * soft(clamp01((p - 0.6) / 0.35));
+}
+function playFilm(to) {
+  cancelAnimationFrame(film);
+  if (!ride) { if (!to) return; startRide(); }
+  lock('ride');
+  holdY = rideTop() + rideSpan() / 2; // the showroom is pinned here, so this does not show on screen
+  scrollTo({ top: holdY, behavior: 'instant' });
+  const p0 = rideP, t0 = performance.now(), ms = (to ? FILM_IN : FILM_OUT) * Math.max(0.25, Math.abs(to - p0));
+  // leaving: start from wherever the visitor is sitting and looking
+  const a = camPose(), b = ride.pose(p0);
+  const off = p0 === 1 ? { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z, th: ((((a.th - b.th) % 360) + 540) % 360) - 180, ph: a.ph - b.ph, fov: a.fov - b.fov } : null;
+  const step = (now) => {
+    const t = clamp01((now - t0) / ms);
+    const e = t * t * (3 - 2 * t); // one gentle start, one gentle finish, no stops on the way
+    setRide(lerp(p0, to, e), off, 1 - soft(clamp01(t / 0.45)));
+    if (t < 1) { film = requestAnimationFrame(step); return; }
+    film = 0;
+    if (to) unlock('ride');
+    else { endRide(); scrollTo({ top: 0, behavior: 'instant' }); }
+  };
+  film = requestAnimationFrame(step);
+}
 function endRide() {
+  cancelAnimationFrame(film); film = 0;
+  const doors = ride?.doors || [];
+  const far = rideP > 0.02;
   ride = null;
-  mv.interpolationDecay = 170;
-  document.body.classList.remove('in-car');
+  rideP = 0;
+  document.body.classList.remove('in-car', 'riding');
   mv.exposure = 1.1;
   unlock('ride');
-  document.body.classList.remove('riding');
-  $('#sceneCap').innerHTML = '';
-  const doorsOn = $('#doorsBtn').getAttribute('aria-pressed') === 'true';
-  if (parts?.has('doors')) animatePart(parts, 'doors', doorsOn ? 1 : 0, 700);
+  if (far) for (const d of doors) animatePart(parts, d.k, d.was, 700);
   mv.fieldOfView = `${FOV}deg`;
   setTab(tabIndex);
-  setTimeout(() => { if (!ride && !inside && !tour) normalLimits(); }, 900);
+  setTimeout(() => { if (!ride && !inside && !tour && !pointsOn) normalLimits(); }, 900);
 }
-const CAPS = [
-  [0.04, ''],
-  [0.36, '360°<small>keep scrolling</small>'],
-  [0.58, () => (parts?.has('doors') ? 'Doors open<small>keep scrolling</small>' : 'Walk up to it<small>keep scrolling</small>')],
-  [0.76, 'Step in<small>keep scrolling</small>'],
-  [0.93, 'Take a seat'],
-  [1.01, "Driver's seat<small>drag to look around · scroll up to step out</small>"],
-];
+let holdY = 0, skipRide = 0;
+if (import.meta.env.DEV) window.__film = { start: startRide, set: setRide, end: endRide, show: showCar }; // for checking every car
+const rideTop = () => scrollY + rideWrap.getBoundingClientRect().top;
+const rideSpan = () => rideWrap.getBoundingClientRect().height - innerHeight; // on-screen pixels, so page zoom does not matter
 function onScroll() {
   if (!box || busy || !rideOK()) return;
-  const box2 = rideWrap.getBoundingClientRect();
-  const span = box2.height - innerHeight; // on-screen pixels, so page zoom does not matter
+  const span = rideSpan(), y = scrollY - rideTop();
   if (span <= 0) return;
-  const p = clamp01(-box2.top / span);
-  // scrolled on past the showroom: put the car back exactly as it was; coming back up, it stays that way
-  // until the visitor is back at the very top, and the ride can play again
-  if (-box2.top > span + innerHeight * 0.2) {
-    if (!locks.has('ride')) { if (ride) endRide(); rideDone = true; }
-    return;
-  }
-  if (p < 0.01) rideDone = false;
-  if (rideDone) return;
-  if (Math.abs(p - rideP) < 0.0005) return;
-  const prev = rideP;
-  rideP = p;
-  $('#rideBar').style.transform = `scaleY(${p})`;
-  if (p < 0.01) { if (ride) endRide(); return; }
-  if (!ride) startRide();
-  document.body.classList.toggle('in-car', p > 0.72); // the big model name only belongs outside the car
-  // cabins are dark under a roof: lift the exposure as the camera goes in, like a phone camera would
-  mv.exposure = 1.1 + 0.55 * Math.min(1, Math.max(0, (p - 0.6) / 0.3));
-  if (p < 0.93) lock('ride');
-  else if (prev < 0.93) settleRide(); // hold everything until the camera is really in the seat
-  const [P0, P1, P2, P3] = ride;
-  const spun = { ...P0, th: P0.th + 360 };
-  const q = p < 0.36 ? { ...P0, th: P0.th + 360 * ease(p / 0.36), ph: lerp(P0.ph, 74, Math.sin((Math.PI * p) / 0.36) * 0.6) } // one slow full turn
-    : p < 0.56 ? mixPose(spun, P1, ease((p - 0.36) / 0.2)) // swing to the driver's side while all doors open
-    : p < 0.74 ? mixPose(P1, P2, ease((p - 0.56) / 0.18)) // walk up to the open door
-    : p < 0.93 ? mixPose(P2, P3, soft((p - 0.74) / 0.19)) // glide in through the door, onto the seat
-    : P3;
-  mv.cameraTarget = `${q.t.x}m ${q.t.y}m ${q.t.z}m`;
-  if (p < 0.93 || prev < 0.93) mv.cameraOrbit = `${q.th}deg ${q.ph}deg ${q.r}m`;
-  mv.fieldOfView = `${q.fov}deg`;
-  if (parts?.has('doors')) {
-    // the three other doors open while the camera swings round; the driver's door opens slowly
-    // as you walk up to it and slide onto the seat
-    if (!driverDoor && p > 0.4) {
-      // the front door on the seat's side (the side the camera walks up to)
-      const l = leftOf(nose());
-      const side = parts.list().find((d) => (d.key === 'FL' || d.key === 'FR') && d.normal.x * l.x + d.normal.z * l.z > 0);
-      driverDoor = side?.key || ['FL', 'FR'].filter((k) => parts.has(k)).sort((a, b) => parts.distance(a) - parts.distance(b))[0] || 'FL';
-    }
-    for (const k of ['FL', 'FR', 'RL', 'RR']) {
-      if (!parts.has(k)) continue;
-      doorGoal[k] = k === driverDoor ? ease(clamp01((p - 0.46) / 0.22)) : ease(clamp01((p - 0.38) / 0.2));
-    }
-  }
-  const cap = CAPS.find(([at]) => p < at)[1];
-  const html = typeof cap === 'function' ? cap() : cap;
-  if ($('#sceneCap').innerHTML !== html) $('#sceneCap').innerHTML = html;
+  if (film) { if (Math.abs(scrollY - holdY) > 1) scrollTo({ top: holdY, behavior: 'instant' }); return; } // the page waits for the film
+  if (y < 2) { rideDone = false; if (ride) playFilm(0); return; }
+  // scrolled on past the showroom: put the car back exactly as it was; the film can play again from the top
+  if (y > span + innerHeight * 0.2) { if (ride) endRide(); rideDone = true; return; }
+  if (performance.now() < skipRide) { rideDone = true; return; }
+  if (rideDone || y > span) return;
+  if (!ride) playFilm(1);
+  else if (y < span * 0.3) playFilm(0);
 }
-// the ride is finished only once the camera has actually arrived in the seat and the doors are open
-let settleId = 0;
-function settleRide() {
-  lock('ride');
-  const id = ++settleId, t0 = performance.now();
-  (function check() {
-    if (id !== settleId || !ride) return;
-    const P3 = ride[3], o = mv.getCameraOrbit(), t = mv.getCameraTarget();
-    const d = Math.hypot(t.x - P3.t.x, t.y - P3.t.y, t.z - P3.t.z) / Math.max(box.size.x, box.size.z);
-    const doorsDone = ['FL', 'FR', 'RL', 'RR'].every((k) => !parts?.has(k) || Math.abs(parts.get(k) - (doorGoal[k] ?? 0)) < 0.02);
-    const there = d < 0.004 && Math.abs(o.radius - P3.r) < P3.r * 0.2 + tiny() && doorsDone;
-    if ((there && performance.now() - t0 > 500) || performance.now() - t0 > 4000) unlock('ride');
-    else requestAnimationFrame(check);
-  })();
-}
-// while the ride is still playing, the page can't scroll on past it into the next section
-function rideEndY() {
-  const b = rideWrap.getBoundingClientRect();
-  return scrollY + b.top + b.height - innerHeight;
-}
-const rideBusy = () => rideOK() && ride && locks.has('ride');
-addEventListener('scroll', () => {
-  if (rideBusy()) { const end = rideEndY(); if (scrollY > end + 1) scrollTo({ top: end, behavior: 'instant' }); }
-}, { passive: true });
-addEventListener('wheel', (e) => {
-  if (e.deltaY > 0 && rideBusy() && scrollY >= rideEndY() - 2) e.preventDefault();
-}, { passive: false });
+// a link in the menu goes straight to its section, without the film
+document.addEventListener('click', (e) => { if (e.target.closest('a[href^="#"]')) { skipRide = performance.now() + 1600; rideDone = true; } });
+addEventListener('wheel', (e) => { if (film && !e.ctrlKey) e.preventDefault(); }, { passive: false });
 addEventListener('scroll', () => requestAnimationFrame(onScroll), { passive: true });
-addEventListener('resize', () => { rideP = -1; requestAnimationFrame(onScroll); });
+
+/* ---------- numbered points: press a number and the camera goes close to that part ---------- */
+const POINTS = [
+  ['Paint', () => FINISHES[car.finish]?.name || 'Original finish'],
+  ['Headlight', () => 'Lens and lamp'],
+  ['Wheel', () => 'Rim, tyre and brake'],
+  ['Nose', () => 'Grille and badge'],
+  ['Cabin', () => 'Dashboard and trim'],
+  ['Rear light', () => 'Lens and rear body'],
+];
+let pointsOn = false, pointAt = -1;
+let pins = [];
+const spots = () => details[car.id] || [];
+const thOf = (q) => Math.atan2(q.d[0], q.d[2]) / DEG;
+function buildPoints() {
+  pins.forEach((b) => b.remove());
+  pins = spots().map((q, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'pt'; b.textContent = i + 1;
+    b.setAttribute('aria-label', `${i + 1}: ${POINTS[i][0]}`);
+    b.addEventListener('click', () => goPoint(i));
+    viewer.appendChild(b);
+    return b;
+  });
+  $('#pointsBtn').hidden = !pins.length;
+}
+function pinPoints() {
+  if (!pointsOn || !box) return;
+  const list = spots(), cam = camPose();
+  projectPoints(mv, list.map((q) => ({ x: q.p[0], y: q.p[1], z: q.p[2] }))).forEach((s, i) => {
+    const { p, d } = list[i];
+    const facing = list[i].in ? pointAt !== i : d[0] * (cam.x - p[0]) + d[1] * (cam.y - p[1]) + d[2] * (cam.z - p[2]) > 0;
+    pins[i].classList.toggle('vis', s.visible && facing);
+    pins[i].style.transform = `translate(${s.x * mv.clientWidth}px, ${s.y * mv.clientHeight}px)`;
+  });
+}
+function setPointText(i) {
+  $('#ptTitle').textContent = i < 0 ? 'Pick a number' : `${i + 1}. ${POINTS[i][0]}`;
+  $('#ptSub').textContent = i < 0 ? 'or use the arrows' : POINTS[i][1]();
+  pins.forEach((b, j) => b.classList.toggle('on', j === i));
+}
+function openPoints() {
+  if (!box || ride || busy) return;
+  stopTour();
+  if (inside) exitInside(false);
+  pointsOn = true; pointAt = -1;
+  document.body.classList.add('points-on');
+  $('#pointsBtn').setAttribute('aria-pressed', 'true');
+  setPointText(-1);
+  looseLimits();
+  mv.interpolationDecay = 260; // an unhurried flight
+}
+function goPoint(i) {
+  const list = spots();
+  pointAt = i = (i + list.length) % list.length;
+  const q = list[i];
+  document.body.classList.add('close-up');
+  setPointText(i);
+  lockFor('point', 1300);
+  mv.cameraTarget = `${q.p[0]}m ${q.p[1]}m ${q.p[2]}m`;
+  mv.cameraOrbit = `${thOf(q)}deg ${Math.acos(q.d[1]) / DEG}deg ${q.r}m`;
+  mv.fieldOfView = q.in ? '62deg' : '30deg';
+  mv.exposure = q.in ? 1.55 : 1.1;
+}
+function closePoints(goBack = true) {
+  if (!pointsOn) return;
+  pointsOn = false; pointAt = -1;
+  document.body.classList.remove('points-on', 'close-up');
+  $('#pointsBtn').setAttribute('aria-pressed', 'false');
+  mv.exposure = 1.1;
+  mv.fieldOfView = `${FOV}deg`;
+  if (goBack) setTab(tabIndex);
+  setTimeout(() => { if (!ride && !inside && !tour && !pointsOn) { mv.interpolationDecay = 170; normalLimits(); } }, 1200);
+}
+$('#pointsBtn').addEventListener('click', () => (pointsOn ? closePoints() : openPoints()));
+$('#ptPrev').addEventListener('click', () => goPoint(pointAt < 0 ? spots().length - 1 : pointAt - 1));
+$('#ptNext').addEventListener('click', () => goPoint(pointAt + 1));
+$('#ptClose').addEventListener('click', () => closePoints());
 
 // the big model name slides the other way to the mouse, so it feels like it sits far behind the car
 {
@@ -746,7 +829,6 @@ addEventListener('keydown', (e) => {
 /* ---------- side tabs ---------- */
 $('#tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tab]');
-  if (b && ride) scrollTo({ top: 0, behavior: 'smooth' }); // leave the ride first, then the tab's view
   if (b) setTab(+b.dataset.tab);
 });
 $('#tabs').addEventListener('keydown', (e) => {
@@ -770,37 +852,43 @@ const step = () => (specs.querySelector('.spec')?.offsetWidth || 260) + 14;
 $('#prev').addEventListener('click', () => specs.scrollBy({ left: -step() }));
 $('#next').addEventListener('click', () => specs.scrollBy({ left: step() }));
 
-/* ---------- the collection ---------- */
-const brands = ['All', ...new Set(cars.map((c) => c.make.split('-')[0]))];
-let brand = 'All';
-$('#chips').innerHTML = brands.map((b) => `<button class="chip${b === 'All' ? ' on' : ''}" type="button" aria-pressed="${b === 'All'}" data-brand="${esc(b)}">${esc(b)}</button>`).join('');
-function renderGrid() {
-  const list = cars.filter((c) => brand === 'All' || c.make.startsWith(brand));
-  $('#grid').innerHTML = list.map((c, i) => {
-    const hp = c.specs.find((s) => s.icon === 'power');
-    const sprint = c.specs.find((s) => s.icon === 'speed');
-    return `<article class="card${c.id === car.id ? ' current' : ''}" data-car="${c.id}" style="--d:${i * 70}ms">
-      <button class="card-hit" type="button" data-show="${c.id}" aria-label="View the ${esc(c.make)} ${esc(c.model)} in 3D"></button>
-      <div class="card-art"><span class="card-mark" aria-hidden="true" style="--n:${Math.max(3, c.mark.length)}">${esc(c.mark)}</span><img src="${poster(c)}" alt="" loading="lazy" onerror="this.remove()" /></div>
-      <div class="card-body">
-        <p class="card-make">${esc(c.make)} · ${c.year}</p>
-        <h3>${esc(c.model)}</h3>
-        <ul class="card-stats"><li><b>${hp.value}</b> hp</li><li><b>${sprint.value}</b> s 0–100</li><li>${esc(c.specs[3].value)}</li></ul>
-        <div class="card-foot"><span class="price"><small>from</small>${money(c.price)}</span><span class="card-go">View in 3D <span aria-hidden="true">→</span></span></div>
-      </div>
-    </article>`;
-  }).join('');
+/* ---------- the collection: one section per brand, one morph card per car ---------- */
+const brandList = BRANDS.map((b) => ({ ...b, cars: cars.filter((c) => b.test.test(c.make)) })).filter((b) => b.cars.length);
+const logoVar = (b) => `style="--logo:url('/logos/${b.logo}.svg')"`;
+$('#chips').innerHTML = '<button class="chip on" type="button" aria-pressed="true" data-brand="">All</button>'
+  + brandList.map((b) => `<button class="chip" type="button" aria-pressed="false" data-brand="${b.logo}"><i aria-hidden="true" ${logoVar(b)}></i>${esc(b.name)}</button>`).join('');
+const SHOTS = ['with its lights on', 'headlight', 'wheel', 'cabin', 'rear light'];
+for (const b of brandList) {
+  const sec = document.createElement('section');
+  sec.className = 'brand';
+  sec.dataset.brand = b.logo;
+  sec.setAttribute('aria-label', b.name);
+  sec.innerHTML = `<header class="brand-head"><span class="brand-logo" aria-hidden="true" ${logoVar(b)}></span><div><h3>${esc(b.name)}</h3><p>${esc(b.line)}</p></div><span class="brand-count">${b.cars.length} ${b.cars.length > 1 ? 'cars' : 'car'}</span></header><div class="grid"></div>`;
+  for (const c of b.cars) {
+    const spec = (icon) => c.specs.find((s) => s.icon === icon);
+    sec.lastChild.append(morphCard({
+      title: c.model,
+      author: `${c.make} · ${c.year}`,
+      synopsis: c.about,
+      stats: [
+        { value: `${spec('power').value} hp`, label: 'Power' },
+        { value: `${spec('speed').value} s`, label: '0–100 km/h' },
+        { value: money(c.price), label: 'From' },
+        { value: spec('drive').value, label: 'Drive', restOnly: true },
+      ],
+      scenes: SHOTS.map((t, i) => ({ src: `/cards/${c.id}-${i}.webp`, alt: `${c.make} ${c.model}, ${t}` })),
+      resumeLabel: 'View in 3D',
+      onResume: () => showCar(cars.indexOf(c), { scroll: true }),
+      onWarm: () => { if (!net?.saveData) fetchCar(mv, glbOf(c)); },
+    }));
+  }
+  $('#brands').append(sec);
 }
 $('#chips').addEventListener('click', (e) => {
   const b = e.target.closest('[data-brand]');
   if (!b) return;
-  brand = b.dataset.brand;
   document.querySelectorAll('.chip').forEach((c) => { const on = c === b; c.classList.toggle('on', on); c.setAttribute('aria-pressed', String(on)); });
-  renderGrid();
-});
-$('#grid').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-show]');
-  if (b) showCar(cars.findIndex((c) => c.id === b.dataset.show), { scroll: true });
+  document.querySelectorAll('.brand').forEach((sec) => { sec.hidden = !!b.dataset.brand && sec.dataset.brand !== b.dataset.brand; });
 });
 
 /* ---------- test drive form (demo: nothing is sent) ---------- */
@@ -853,10 +941,8 @@ document.fonts?.ready.then(moveGlider);
 const reveal = new IntersectionObserver((entries) => {
   for (const en of entries) if (en.isIntersecting) { en.target.classList.add('seen'); reveal.unobserve(en.target); }
 }, { threshold: 0.15 });
-function watchReveals() { document.querySelectorAll('.bottom, .collection, .drive, .card').forEach((el) => reveal.observe(el)); }
+function watchReveals() { document.querySelectorAll('.bottom, .collection, .drive').forEach((el) => reveal.observe(el)); }
 
-renderGrid();
 watchReveals();
-$('#chips').addEventListener('click', () => watchReveals());
 showCar(0);
 moveGlider();

@@ -1,0 +1,72 @@
+<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Detail points</title><style>body{margin:0;background:#fff}model-viewer{width:100vw;height:100vh}</style></head><body>
+<!-- works out where the six numbered points of a car go: window.points(id) -> [{p, dir, r}], see src/details.js -->
+<model-viewer id="mv" environment-image="neutral" exposure="1.1" tone-mapping="commerce" shadow-intensity="1.4" field-of-view="30deg" min-camera-orbit="auto 0deg 0m" max-camera-orbit="auto 180deg auto" interpolation-decay="1"></model-viewer>
+<script type="module">
+import '@google/model-viewer';
+import { Box3, Raycaster, Vector3 } from 'three';
+import { cars } from '/src/cars.js';
+import { setupParts } from '/src/parts.js';
+import { lightsOn, lightsOff } from '/src/engine.js';
+const mv = document.getElementById('mv'); window.mv = mv;
+const sceneOf = () => mv[Object.getOwnPropertySymbols(mv).find((s) => s.description === 'scene')];
+// lamps the search can't tell from fog lamps and reflectors: placed by hand
+const FIX = {
+  purosangue: { 5: { p: [-0.64, 1.05, -2.2] } }, roma: { 5: { p: [-0.65, 0.79, -2.08] } }, sf90: { 5: { p: [-0.64, 0.78, -2.15] } }, portofino: { 5: { p: [-0.76, 0.83, -2.0] } },
+  defender: { 1: { p: [-0.72, 0.98, 2.5] }, 5: { p: [-0.74, 0.97, -2.25] } },
+};
+window.points = async (id) => {
+  const car = cars.find((c) => c.id === id);
+  await new Promise((ok) => { mv.addEventListener('load', ok, { once: true }); mv.src = car.glb; });
+  const root = sceneOf().target; root.updateMatrixWorld(true);
+  const parts = car.still ? null : setupParts(mv, car);
+  const box = new Box3(), solid = [];
+  root.traverse((o) => { if (o.isMesh && o.name && !o.material?.isShaderMaterial) { box.union(new Box3().setFromObject(o)); if (!(o.material.transparent && o.material.opacity < 0.7)) solid.push(o); } });
+  const size = box.getSize(new Vector3()), c = box.getCenter(new Vector3());
+  const L = size.x > size.z ? 'x' : 'z', W = L === 'x' ? 'z' : 'x', len = size[L];
+  const n = new Vector3(); n[L] = (L === 'x' ? 1 : -1) * car.side; // towards the nose
+  const s = new Vector3(-n.z, 0, n.x); // towards the side the page shows
+  const up = new Vector3(0, 1, 0);
+  const ray = (from, dir, objs = solid) => { const h = new Raycaster(from, dir).intersectObjects(objs, false)[0]; return h?.point; };
+  const at = (f, sd, h) => c.clone().addScaledVector(n, f * len).addScaledVector(s, sd * size[W]).setY(box.min.y + h * size.y);
+  const dir = (f, sd, u) => new Vector3().addScaledVector(n, f).addScaledVector(s, sd).addScaledVector(up, u).normalize();
+  // lamps
+  window.__lamps = {}; lightsOn(mv, parts); const lamps = window.__lamps; window.__lamps = null; lightsOff(mv, true);
+  const front = n[L], side = s[W];
+  const lamp = (end) => Object.entries(lamps).filter(([k]) => +k.split(',')[0] === end).sort((a, b) => b[0].endsWith(',' + side) - a[0].endsWith(',' + side))[0]?.[1];
+  const pf = parts?.front || 1;
+  // wheels: the only things that touch the floor
+  let sum = 0, cnt = 0; const v = new Vector3(), lows = [];
+  for (const o of solid) { const b = new Box3().setFromObject(o); if (b.min.y > box.min.y + size.y * 0.02) continue; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i += 2) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (v.y < box.min.y + size.y * 0.018) { const f = v.clone().sub(c).dot(n) / len, sd = v.clone().sub(c).dot(s); if (f > 0.15 && sd > 0) lows.push(f); } } }
+  lows.sort((a, b) => a - b); const wf = lows.length ? lows[lows.length >> 1] : 0.3;
+  const wheelY = 0.35 / 5 * len / size.y;
+  const side0 = (f, h) => ray(at(f, 2, h), s.clone().negate()) || at(f, 0.48, h);
+  const paint = side0(-0.03, 0.5), wheel = side0(wf, wheelY), nose = ray(at(2, 0, 0.42), n.clone().negate()) || at(0.49, 0, 0.42);
+  const put = (p, d, r) => { const q = root.worldToLocal(p.clone()); return { p: q.toArray().map((x) => +x.toFixed(3)), d: d.toArray().map((x) => +x.toFixed(3)), r: +(r * len).toFixed(3) }; };
+  const hb = lamp(1), tb = lamp(-1);
+  const face = (b, end) => { const q = b.getCenter(new Vector3()); q.addScaledVector(n, end * (b.max[L] - b.min[L]) * 0.4); return q; };
+  // the cabin: from between the front seats, looking down at the dashboard
+  const cabin = () => {
+    const look = dir(1, 0, -0.3); let best = null;
+    for (const f of [-0.02, -0.05, -0.08, -0.11]) for (const h of [0.74, 0.78, 0.7]) { const eye = at(f, 0, h), hit = ray(eye, look), room = hit ? hit.distanceTo(eye) / len : 0; if (room > 0.13 && room < 0.3 && (!best || Math.abs(room - 0.2) < Math.abs(best.room - 0.2))) best = { hit, room }; }
+    const q = put(best?.hit || at(0.15, 0, 0.6), look.clone().negate(), Math.min(0.2, best?.room || 0.17)); q.in = 1; return q;
+  };
+  const list = [
+    put(paint, dir(0.5, 1, 0.25), 0.3),
+    put(hb ? face(hb, 1) : at(0.42, 0.36, 0.45), dir(1, 0.55, 0.12), 0.24),
+    put(wheel, dir(0.35, 1, 0.1), 0.25),
+    put(nose, dir(1, 0.35, 0.12), 0.27),
+    cabin(),
+    put(tb ? face(tb, -1) : at(-0.46, 0.36, 0.5), dir(-1, 0.6, 0.18), 0.26),
+  ];
+  for (const [i, q] of Object.entries(FIX[id] || {})) Object.assign(list[i], q);
+  if (id === 'cayman') list[2].p[1] += 0.04 * list[2].r / 0.25;
+  return list;
+};
+window.go = async (q) => { const th = Math.atan2(q.d[0], q.d[2]) * 180 / Math.PI, ph = Math.acos(q.d[1]) * 180 / Math.PI; mv.fieldOfView = q.in ? '62deg' : '30deg'; mv.cameraTarget = q.p.map((x) => x + 'm').join(' '); mv.cameraOrbit = `${th}deg ${ph}deg ${q.r}m`; mv.jumpCameraToGoal(); await new Promise((r) => setTimeout(r, 350)); };
+// one picture with all six views of a car
+window.sheet = async (id) => {
+  const pts = await points(id), cv = document.createElement('canvas'); cv.width = 1500; cv.height = 250; const g = cv.getContext('2d');
+  for (let i = 0; i < 6; i++) { mv.exposure = i === 4 ? 1.7 : 1.1; await go(pts[i]); const im = new Image(); im.src = mv.toDataURL('image/jpeg', 0.8); await im.decode(); const w = im.height; g.drawImage(im, (im.width - w) / 2, 0, w, w, i * 250, 0, 250, 250); }
+  return { pts, url: cv.toDataURL('image/jpeg', 0.75) };
+};
+</script></body></html>

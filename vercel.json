@@ -10,7 +10,7 @@
       ]
     },
     {
-      "source": "/posters/(.*)",
+      "source": "/(posters|cards|logos)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",

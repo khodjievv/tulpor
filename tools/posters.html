@@ -1,18 +1,44 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="UTF-8" /><title>Make posters</title>
-<style>body{margin:0;font:14px system-ui;background:#fff} model-viewer{width:960px;height:600px;background:transparent} #log{padding:10px}</style></head>
+<head><meta charset="UTF-8" /><title>Make pictures</title>
+<style>body{margin:0;font:14px system-ui;background:#fff} model-viewer{width:960px;height:600px;background:transparent} #out img{width:190px}</style></head>
 <body>
-<div id="log">Rendering…</div>
-<model-viewer id="mv" environment-image="neutral" exposure="1.1" tone-mapping="commerce" shadow-intensity="1.4" shadow-softness="0.9" field-of-view="22deg" interpolation-decay="1"></model-viewer>
+<!-- renders the pictures of each car: window.shoot('g63') saves /posters/g63.webp and the five card pictures /cards/g63-0..4.webp -->
+<model-viewer id="mv" environment-image="neutral" exposure="1.1" tone-mapping="commerce" shadow-intensity="1.4" shadow-softness="0.9" field-of-view="22deg" interpolation-decay="1" min-field-of-view="10deg" max-field-of-view="90deg"></model-viewer>
+<div id="out"></div>
 <script type="module">
 import '@google/model-viewer';
 import { cars } from '/src/cars.js';
+import details from '/src/details.json';
+import { applyFinish } from '/src/finish.js';
+import { setupParts } from '/src/parts.js';
+import { addPlates } from '/src/plates.js';
+import { lightsOn, lightsOff, tintGlass } from '/src/engine.js';
 const mv = document.getElementById('mv');
-const log = document.getElementById('log');
-const only = new URLSearchParams(location.search).get('id');
-for (const car of cars.filter((c) => !only || c.id === only)) {
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const save = (dir, id, blob) => fetch(`/__poster?dir=${dir}&id=${id}`, { method: 'POST', body: blob });
+async function card(id, i) {
+  const im = new Image(); im.src = mv.toDataURL('image/png'); await im.decode();
+  const c = document.createElement('canvas'); c.width = c.height = 860;
+  const g = c.getContext('2d');
+  const bg = g.createRadialGradient(430, 430, 60, 430, 430, 640);
+  bg.addColorStop(0, i ? '#5a5d66' : '#17181c'); bg.addColorStop(1, i ? '#1b1c20' : '#050506');
+  g.fillStyle = bg; g.fillRect(0, 0, 860, 860);
+  g.drawImage(im, 0, 0, 860, 860);
+  const blob = await new Promise((ok) => c.toBlob(ok, 'image/webp', 0.8));
+  await save('cards', `${id}-${i}`, blob);
+  const t = document.createElement('img'); t.src = URL.createObjectURL(blob); document.getElementById('out').append(t);
+}
+window.shoot = async (id) => {
+  const car = cars.find((c) => c.id === id);
+  mv.style.cssText = 'width:960px;height:600px';
+  mv.minCameraOrbit = 'auto auto auto';
+  mv.fieldOfView = '22deg'; mv.cameraTarget = 'auto auto auto'; mv.exposure = 1.1;
   await new Promise((ok) => { mv.addEventListener('load', ok, { once: true }); mv.src = car.glb; });
+  const paints = car.finish ? applyFinish(mv, car.finish, car.colour) : [];
+  if (car.tint) tintGlass(mv, car.tint);
+  const parts = car.still ? null : setupParts(mv, { coach: !!car.coach, coachFront: !!car.coachFront, sideTrunk: car.sideTrunk });
+  if (parts) await addPlates(mv, parts, id);
   const s = mv.getDimensions();
   const base = (s.x > s.z ? 0 : 90) + (car.side < 0 ? 180 : 0);
   // front three-quarter: start from the side view (nose on the right) and swing towards the nose
@@ -20,15 +46,33 @@ for (const car of cars.filter((c) => !only || c.id === only)) {
   const sn = car.nose ?? (ax === 'x' ? 1 : -1) * car.side; // nose: +1 or -1 along the long axis, for models built the other way round
   const n = ax === 'x' ? { x: sn, z: 0 } : { x: 0, z: sn };
   const b = (base * Math.PI) / 180;
-  const theta = (Math.atan2(Math.sin(b) + n.x * 0.85, Math.cos(b) + n.z * 0.85) * 180) / Math.PI;
-  mv.cameraOrbit = `${theta}deg 76deg 104%`;
+  const theta = (k) => (Math.atan2(Math.sin(b) + n.x * k, Math.cos(b) + n.z * k) * 180) / Math.PI;
+  mv.cameraOrbit = `${theta(0.85)}deg 76deg 104%`;
   mv.jumpCameraToGoal();
-  await new Promise((r) => setTimeout(r, 900));
-  const blob = await mv.toBlob({ mimeType: 'image/webp', qualityArgument: 0.9 });
-  await fetch('/__poster?id=' + car.id, { method: 'POST', body: blob });
-  log.textContent += ' ' + car.id;
-}
-log.textContent += ' — DONE';
+  await wait(500);
+  await save('posters', id, await mv.toBlob({ mimeType: 'image/webp', qualityArgument: 0.9 }));
+  // the card cover: the car at night with its lights on
+  mv.style.cssText = 'width:860px;height:860px';
+  await wait(120);
+  mv.cameraOrbit = `${theta(1.5)}deg 80deg 106%`;
+  mv.jumpCameraToGoal();
+  if (!car.still) { lightsOn(mv, parts); await wait(1450); } else await wait(400);
+  await card(id, 0);
+  if (!car.still) { lightsOff(mv, true); await wait(100); }
+  // close-ups: headlight, wheel, cabin, rear light
+  mv.minCameraOrbit = 'auto 0deg 0m';
+  for (const [i, k] of [[1, 1], [2, 2], [3, 4], [4, 5]]) {
+    const q = details[id][k];
+    mv.exposure = q.in ? 1.6 : 1.1;
+    mv.fieldOfView = q.in ? '62deg' : '34deg';
+    mv.cameraTarget = q.p.map((v) => v + 'm').join(' ');
+    mv.cameraOrbit = `${Math.atan2(q.d[0], q.d[2])}rad ${Math.acos(q.d[1])}rad ${q.r}m`;
+    mv.jumpCameraToGoal();
+    await wait(220);
+    await card(id, i);
+  }
+  return id + ': ' + paints.map((p) => `${p.name}(${p.n})`).join(', ');
+};
 </script>
 </body>
 </html>

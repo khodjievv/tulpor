@@ -3,6 +3,7 @@
 // white, rear ones red, depending on which end of the car they sit at.
 import { Box3, Color, Vector3, Sprite, SpriteMaterial, CanvasTexture, AdditiveBlending, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
 import { nightOn, nightOff } from './night.js';
+import { findPaint } from './finish.js';
 
 const LIGHT = /head ?light|headlamp|tail ?light|taillamp|rear ?light|brake ?light|stop ?light|runninglight|running_light|drl|reverselight|lightemissive|light_geo|lights?_|_lights?|lamp|signal|indicator|highbeam|lowbeam|blinker|glass[LRC]?(?:HL|TL)_|chassis ?light|\blighta\b/i; // glassLTL_ = a game rip's tail-lamp lens
 // housings, frames and trim inside a lamp assembly stay as they are; only the emitters and lenses light up
@@ -163,6 +164,7 @@ export function lightsOn(mv, parts) {
     }
   }
 
+  if (window.__lamps) window.__lamps = Object.fromEntries(Object.entries(spots).filter(([, b]) => !b.isEmpty())); // for tools/points.html
   deepenPaint(root);
 
   const add = (o, full, p, dir) => {
@@ -211,33 +213,10 @@ export function lightsOn(mv, parts) {
 // bright paint under night lights burns out to white; taking its colour down leaves deep paint with
 // the lights drawn on the lacquer, the way black paint already looks
 function deepenPaint(root) {
-  const seen = new Map();
-  root.traverse((o) => {
-    const m = o.material;
-    if (!o.isMesh || !(m?.clearcoat > 0) || m.clearcoatRoughness > 0.01) return;
-    const n = o.geometry.index?.count || o.geometry.attributes.position.count;
-    if (!seen.has(m) || seen.get(m).n < n) seen.set(m, { n, o });
-  });
-  for (const [m, { o }] of seen) {
-    const uv = o.geometry.attributes.uv;
-    const col = m.color.clone();
-    if (m.map && uv) col.multiply(pixel(m.map, uv.getX(0), uv.getY(0)));
-    const rough = m.roughness * (m.roughnessMap && uv ? pixel(m.roughnessMap, uv.getX(0), uv.getY(0), true).g : 1);
-    if (rough < 0.28 || rough > 0.45) continue; // chrome, leather and plastic are not paint
-    const bright = Math.max(col.r, col.g, col.b);
+  for (const { m, bright } of findPaint(root)) {
     const k = Math.min(1, Math.sqrt(0.1 / Math.max(bright, 0.001)));
     paints.push({ m, day: m.color.clone(), night: m.color.clone().multiplyScalar(k) });
   }
-}
-const one = document.createElement('canvas'); one.width = one.height = 1;
-function pixel(tex, u, v, raw) {
-  const im = tex.image, g = one.getContext('2d', { willReadFrequently: true });
-  const at = (x, n) => Math.min(n - 1, Math.floor((((x % 1) + 1) % 1) * n));
-  g.clearRect(0, 0, 1, 1);
-  g.drawImage(im, at(u, im.width), at(v, im.height), 1, 1, 0, 0, 1, 1);
-  const [r, gg, b] = g.getImageData(0, 0, 1, 1).data;
-  const c = new Color(r / 255, gg / 255, b / 255);
-  return raw ? c : c.convertSRGBToLinear();
 }
 
 function clear() {

@@ -109,7 +109,8 @@ export function setupParts(mv, opts = {}) {
       o.traverse((c) => taken.add(c));
     });
   }
-  const rightSign = L === 'x' ? front : -front; // which way across the car is its right-hand side
+  // which way across the car is its right-hand side
+  const rightSign = (L === 'x' ? front : -front) * (opts.sideTrunk === 'right' ? -1 : 1); // 'right': a Defender's gate hinges on the right, seen from behind
 
   const parts = {};
   for (const [k, objs] of Object.entries(groups)) {

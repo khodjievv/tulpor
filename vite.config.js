@@ -11,14 +11,20 @@ const posterSaver = {
   name: 'poster-saver',
   apply: 'serve',
   configureServer(server) {
+    // tools/points.html sends where each car's six numbered points go
+    server.middlewares.use('/__details', (req, res) => {
+      const chunks = [];
+      req.on('data', (c) => chunks.push(c));
+      req.on('end', () => { const d = JSON.parse(Buffer.concat(chunks)); writeFileSync('src/details.json', '{\n' + Object.entries(d).map(([k, q]) => `  "${k}": ${JSON.stringify(q)}`).join(',\n') + '\n}\n'); res.end('ok'); });
+    });
     server.middlewares.use('/__poster', (req, res) => {
-      const id = new URL(req.url, 'http://x').searchParams.get('id') || '';
+      const q = new URL(req.url, 'http://x').searchParams, id = q.get('id') || '', dir = q.get('dir') === 'cards' ? 'cards' : 'posters';
       if (req.method !== 'POST' || !/^[a-z0-9-]+$/.test(id)) { res.statusCode = 400; return res.end('bad'); }
       const chunks = [];
       req.on('data', (c) => chunks.push(c));
       req.on('end', () => {
-        mkdirSync('public/posters', { recursive: true });
-        writeFileSync(`public/posters/${id}.webp`, Buffer.concat(chunks));
+        mkdirSync('public/' + dir, { recursive: true });
+        writeFileSync(`public/${dir}/${id}.webp`, Buffer.concat(chunks));
         res.end('ok');
       });
     });

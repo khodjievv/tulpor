@@ -35,6 +35,7 @@ export const cars = [
     body: 'SUV',
     price: 156450,
     glb: '/models/g63.glb',
+    finish: 'candy', // see finish.js
     front: 1,
     side: -1,
     sideTrunk: true,
@@ -57,6 +58,7 @@ export const cars = [
     body: 'SUV',
     price: 160500,
     glb: '/models/maybach.glb',
+    finish: 'lacquer', // see finish.js
     tint: /^gls_(sunroof|doorglass_R[LR])/, // its rear glass came as a mirror
     front: 1,
     side: -1,
@@ -79,6 +81,8 @@ export const cars = [
     body: 'Sedan',
     price: 311900,
     glb: '/models/ghost.glb',
+    rhd: true, // the steering wheel is on the right
+    finish: 'satin', // see finish.js
     front: 1,
     side: -1,
     coach: true,
@@ -102,6 +106,7 @@ export const cars = [
     body: 'Convertible',
     price: 335000,
     glb: '/models/dawn.glb',
+    finish: 'metallic', // see finish.js
     front: 1,
     side: -1,
     coachFront: true,
@@ -124,6 +129,8 @@ export const cars = [
     body: 'Coupe',
     price: 205600,
     glb: '/models/db11.glb',
+    seat: -0.07, // long bonnet: the seats sit further back (part of the car's length)
+    finish: 'candy', // see finish.js
     front: 1,
     side: -1,
     about: 'A grand tourer for long, fast days. A front-mid twin-turbo V12, a clamshell bonnet and swan-wing doors that rise as they open.',
@@ -146,6 +153,7 @@ export const cars = [
     body: 'SUV',
     price: 141300,
     glb: '/models/xb7.glb',
+    finish: 'metallic', // see finish.js
     front: 1,
     side: -1,
     about: 'Alpina takes the BMW X7 and makes it faster, softer and more special: a hand-tuned V8, 23-inch wheels and a cabin finished in Buchloe.',
@@ -168,6 +176,7 @@ export const cars = [
     body: 'SUV',
     price: 218000,
     glb: '/models/urus.glb',
+    finish: 'lacquer', // see finish.js
     front: 1,
     side: -1,
     about: 'The first Super SUV. A Lamborghini you can take to school, to the mountains or to the track, with room for five and their bags.',
@@ -190,6 +199,7 @@ export const cars = [
     body: 'Coupe',
     price: 345000,
     glb: '/models/contgt.glb',
+    finish: 'lacquer', // see finish.js
     front: 1,
     side: -1,
     about: 'The fastest Continental yet: a hand-built grand tourer with a plug-in hybrid V8 and 782 horsepower.',
@@ -211,6 +221,7 @@ export const cars = [
     body: 'Coupe',
     price: 102000,
     glb: '/models/cayman.glb',
+    finish: 'liquid', // see finish.js
     front: 1,
     side: -1,
     about: 'A mid-engined sports car tuned on the Nürburgring: a free-revving flat-six, a manual gearbox and real downforce.',
@@ -232,6 +243,7 @@ export const cars = [
     body: 'SUV',
     price: 76000,
     glb: '/models/gls.glb',
+    finish: 'pearl', // see finish.js
     front: 1,
     side: -1,
     about: 'The S-Class of SUVs. Seven real seats, an air-sprung ride and a cabin as quiet as a limousine.',
@@ -244,4 +256,177 @@ export const cars = [
     ],
     specs: ic(7, ['3.0 L I6', 'turbo + EQ Boost'], 362, '@ 5,500 rpm', '4MATIC', 'all-wheel drive', '9-speed', '9G-TRONIC', 6.2, 246),
   },
+  {
+    id: 'purosangue',
+    make: 'Ferrari',
+    model: 'Purosangue',
+    year: 2023,
+    mark: 'Purosangue',
+    body: 'SUV',
+    price: 400000,
+    glb: '/models/purosangue.glb',
+    seat: -0.08, // long bonnet: the seats sit further back (part of the car's length)
+    finish: 'candy', // see finish.js
+    front: 1,
+    side: -1,
+    coach: true,
+    about: 'The first four-door Ferrari. A naturally aspirated V12 in front, four real seats and rear doors that open backwards.',
+    story: [
+      ['Naturally aspirated V12', 'A 6.5-litre V12 with 715 hp and no turbochargers. It revs past 8,000 rpm and reaches 100 km/h in 3.3 seconds.', '8-speed dual-clutch'],
+      ['Welcome doors', 'The rear doors are hinged at the back and open by motor to 79 degrees, so all four seats are easy to reach.', 'Rear-hinged doors'],
+      ['Active suspension', 'Electric motors in each damper keep the body flat in corners without anti-roll bars.', 'Four-wheel steering'],
+      ['Four real seats', 'Four separate heated seats with the same sporty shape front and rear, and the biggest boot Ferrari has made.', '473-litre boot'],
+      ['Two cockpits', 'The passenger gets a 10.2-inch screen of their own, showing almost everything the driver sees.', 'Burmester 3D sound'],
+    ],
+    specs: ic(4, ['6.5 L V12', 'naturally aspirated'], 715, '@ 7,750 rpm', 'AWD', 'four-wheel steering', '8-speed', 'dual-clutch', 3.3, 310, 'top speed'),
+  },
+  {
+    id: 'roma',
+    make: 'Ferrari',
+    model: 'Roma',
+    year: 2020,
+    mark: 'Roma',
+    body: 'Coupe',
+    price: 222600,
+    glb: '/models/roma.glb',
+    seat: -0.1, // long bonnet: the seats sit further back (part of the car's length)
+    finish: 'liquid', // see finish.js
+    front: 1,
+    side: -1,
+    about: 'La Nuova Dolce Vita. A slim front-engined coupe that looks back to the Ferrari grand tourers of the 1960s.',
+    story: [
+      ['612 hp twin-turbo V8', 'A 3.9-litre V8 sits behind the front axle and takes the Roma to 100 km/h in 3.4 seconds.', '8-speed dual-clutch'],
+      ['Clean lines', 'No vents and no extra lines. The grille is cut from the same metal as the body, like a jewel.', 'Body-colour grille'],
+      ['Active rear wing', 'A wing hidden under the rear window rises at speed and adds 95 kg of downforce at 250 km/h.', 'Side Slip Control 6.0'],
+      ['Dual cockpit', 'Two cocoons, one for each front seat, split by a bridge with a metal gear gate like the old Ferraris.', '2+2 seats'],
+      ['Digital cockpit', 'A curved 16-inch cluster and an 8.4-inch centre screen, run from touch pads on the steering wheel.', 'Apple CarPlay'],
+    ],
+    specs: ic(4, ['3.9 L V8', 'twin-turbo'], 612, '@ 5,750 rpm', 'RWD', 'rear transaxle', '8-speed', 'dual-clutch', 3.4, 320, 'top speed'),
+  },
+  {
+    id: 'sf90',
+    make: 'Ferrari',
+    model: 'SF90 Spider',
+    year: 2021,
+    mark: 'SF90',
+    body: 'Spider',
+    price: 558000,
+    glb: '/models/sf90.glb',
+    finish: 'pearl', // see finish.js
+    front: 1,
+    side: -1,
+    about: 'A plug-in hybrid supercar with a folding hard top. A V8 and three electric motors send 986 hp to all four wheels.',
+    story: [
+      ['986 hp hybrid', 'A 4.0-litre twin-turbo V8 and three electric motors. 0 to 100 km/h takes 2.5 seconds.', '25 km on electricity'],
+      ['Folding hard top', 'The aluminium roof opens in 14 seconds and takes only 100 litres of space above the engine.', 'Retractable hard top'],
+      ['390 kg of downforce', 'Part of the tail drops at speed and presses the car down like a wing.', 'Shut-off Gurney flap'],
+      ['Built around the driver', 'Two seats, a low dashboard and a visible V8 behind a glass cover.', 'Glass engine cover'],
+      ['Eyes on the road', 'A curved 16-inch cluster, a head-up display and touch controls on the steering wheel.', 'Head-up display'],
+    ],
+    specs: ic(2, ['4.0 L V8', 'twin-turbo hybrid'], 986, 'combined', 'AWD', 'three electric motors', '8-speed', 'dual-clutch', 2.5, 340, 'top speed'),
+  },
+  {
+    id: 'portofino',
+    make: 'Ferrari',
+    model: 'Portofino',
+    year: 2018,
+    mark: 'Portofino',
+    body: 'Convertible',
+    price: 215000,
+    glb: '/models/portofino.glb',
+    seat: -0.1, // long bonnet: the seats sit further back (part of the car's length)
+    finish: 'lacquer', // see finish.js
+    front: 1,
+    side: -1,
+    about: 'A coupe and a convertible in one. The metal roof folds away in 14 seconds, even while you drive slowly.',
+    story: [
+      ['592 hp twin-turbo V8', 'A 3.9-litre V8 with 760 Nm moves the Portofino to 100 km/h in 3.5 seconds.', '7-speed dual-clutch'],
+      ['Two cars in one', 'With the roof up it is a fastback coupe; with the roof down it is a proper open Ferrari.', 'Retractable hard top'],
+      ['Third-generation E-Diff', 'An electronic differential works with the steering and stability systems to keep the grip.', 'Magnetic dampers'],
+      ['Easy every day', 'Two small seats in the back, a useful boot and a wind deflector that calms the air.', '2+2 seats'],
+      ['10.2-inch screen', 'A wide touch screen in the middle and a second display for the front passenger.', 'Passenger display'],
+    ],
+    specs: ic(4, ['3.9 L V8', 'twin-turbo'], 592, '@ 7,500 rpm', 'RWD', 'rear transaxle', '7-speed', 'dual-clutch', 3.5, 320, 'top speed'),
+  },
+  {
+    id: 'laferrari',
+    make: 'Ferrari',
+    model: 'LaFerrari',
+    year: 2013,
+    mark: 'LaFerrari',
+    body: 'Hypercar',
+    price: 1416000,
+    glb: '/models/laferrari.glb',
+    front: 1,
+    side: -1,
+    still: true, // licence: CC BY-NC-ND. Shown exactly as its author made it: nothing opens, no plates, no repaint
+    about: 'The first hybrid Ferrari, and one of only 499 coupes built. A V12 and an electric motor together make 950 hp.',
+    story: [
+      ['950 hp V12 hybrid', 'A 6.3-litre V12 makes 789 hp on its own and an electric motor adds 161 more.', 'HY-KERS system'],
+      ['Shaped by the wind', 'Active flaps and wings front and rear move by themselves to add or cut downforce.', 'Active aerodynamics'],
+      ['Carbon-fibre tub', 'Four kinds of carbon fibre, laid by hand in the same department as the Formula 1 cars.', 'Carbon-ceramic brakes'],
+      ['Fixed seat', 'The seat is part of the chassis. The pedals and the wheel move to fit the driver instead.', 'Tailored seat padding'],
+      ['Race-style wheel', 'A squared-off steering wheel carries the main controls, with long shift paddles behind it.', 'Digital cluster'],
+    ],
+    specs: ic(2, ['6.3 L V12', 'hybrid'], 950, 'combined', 'RWD', 'mid-engine', '7-speed', 'dual-clutch', 2.9, 350, 'top speed'),
+  },
+  {
+    id: 'm4',
+    make: 'BMW',
+    model: 'M4 Competition',
+    year: 2021,
+    mark: 'M4',
+    body: 'Coupe',
+    price: 74700,
+    glb: '/models/m4.glb',
+    finish: 'matte', // see finish.js
+    colour: '#1f4f70', // the model came without paint: Frozen Portimao Blue
+    front: 1,
+    side: -1,
+    about: 'A straight-six coupe with a tall kidney grille, a carbon roof and 503 horsepower.',
+    story: [
+      ['503 hp straight-six', 'A 3.0-litre six with two turbochargers and 650 Nm, 0 to 100 km/h in 3.9 seconds.', '8-speed M Steptronic'],
+      ['A face of its own', 'Tall frameless kidneys, wide arches, four exhaust pipes and a carbon-fibre roof.', 'Carbon-fibre roof'],
+      ['M Drive Professional', 'Ten levels of traction control, a drift analyser and a lap timer for the track.', 'Active M differential'],
+      ['M carbon bucket seats', 'Light seats with deep sides and lit M4 badges that hold you in fast corners.', 'Carbon seat shells'],
+      ['Live Cockpit', 'A 12.3-inch cluster, a 10.25-inch screen and a head-up display made for M cars.', 'M head-up display'],
+    ],
+    specs: ic(4, ['3.0 L I6', 'twin-turbo'], 503, '@ 6,250 rpm', 'RWD', 'Active M differential', '8-speed', 'M Steptronic', 3.9, 250),
+  },
+  {
+    id: 'defender',
+    make: 'Land Rover',
+    model: 'Defender 130 Outbound',
+    year: 2024,
+    mark: 'Defender',
+    body: 'SUV',
+    price: 85000,
+    glb: '/models/defender.glb',
+    finish: 'satin', // see finish.js
+    front: 1,
+    side: -1,
+    sideTrunk: 'right', // the gate is hinged on the right, seen from behind
+    about: 'The longest Defender, set up for expeditions: five seats, a huge load space, a roof rack with a ladder and a bonnet that takes the mud.',
+    story: [
+      ['395 hp straight-six', 'A 3.0-litre turbo six with a 48-volt boost pulls the 5.4-metre Defender to 100 km/h in 6.6 seconds.', 'Mild hybrid'],
+      ['Ready for expeditions', 'Roof rack, ladder, side gear carrier, raised air intake and a front protection bar.', 'Expedition roof rack'],
+      ['Terrain Response 2', 'It picks the right settings for mud, sand, snow or rocks, and wades through 900 mm of water.', 'Air suspension'],
+      ['Built to be washed', 'Hard-wearing seats, rubber floors and body metal left in plain sight on the dashboard.', 'Rubber floor mats'],
+      ['Pivi Pro', 'An 11.4-inch touch screen with cameras that show the ground under the bonnet.', 'ClearSight ground view'],
+    ],
+    specs: ic(5, ['3.0 L I6', 'turbo mild hybrid'], 395, '@ 5,500 rpm', 'AWD', 'low range gearbox', '8-speed', 'automatic', 6.6, 191),
+  },
+];
+
+// the brand sections of the collection, in order; a car belongs to the first brand its make starts with
+export const BRANDS = [
+  { name: 'Mercedes-Benz', logo: 'mercedes', test: /^Mercedes/, line: 'AMG, Maybach and the big SUVs' },
+  { name: 'Ferrari', logo: 'ferrari', test: /^Ferrari/, line: 'V8s, V12s and hybrids from Maranello' },
+  { name: 'Rolls-Royce', logo: 'rollsroyce', test: /^Rolls/, line: 'Built by hand at Goodwood' },
+  { name: 'BMW', logo: 'bmw', test: /^BMW/, line: 'M and Alpina' },
+  { name: 'Lamborghini', logo: 'lamborghini', test: /^Lamborghini/, line: 'From Sant\u2019Agata Bolognese' },
+  { name: 'Bentley', logo: 'bentley', test: /^Bentley/, line: 'Grand tourers from Crewe' },
+  { name: 'Aston Martin', logo: 'astonmartin', test: /^Aston/, line: 'British grand touring' },
+  { name: 'Porsche', logo: 'porsche', test: /^Porsche/, line: 'Sports cars from Stuttgart' },
+  { name: 'Land Rover', logo: 'landrover', test: /^Land Rover/, line: 'Made for any road, and no road' },
 ];

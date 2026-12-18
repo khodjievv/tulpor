@@ -1,0 +1,9 @@
+<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Look at a model</title><style>body{margin:0;background:#fff}model-viewer{width:100vw;height:100vh}</style></head><body>
+<model-viewer id="mv" camera-controls environment-image="neutral" exposure="1.1" tone-mapping="commerce" shadow-intensity="1.4" field-of-view="24deg" min-camera-orbit="auto auto 0m" interpolation-decay="1"></model-viewer>
+<script type="module">
+import '@google/model-viewer';
+import { setupParts } from '/src/parts.js';
+const mv = document.getElementById('mv'); window.mv = mv;
+window.show = (src, opts = {}) => new Promise((ok) => { mv.addEventListener('load', () => { window.parts = setupParts(mv, opts); ok(parts.list().map((p) => p.key)); }, { once: true }); mv.src = src + '?t=' + Date.now(); });
+window.view = async (o, t = 'auto auto auto', f = '24deg') => { mv.cameraOrbit = o; mv.cameraTarget = t; mv.fieldOfView = f; mv.jumpCameraToGoal(); await new Promise((r) => setTimeout(r, 400)); };
+</script></body></html>
