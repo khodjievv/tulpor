@@ -346,6 +346,31 @@ $('.stage').addEventListener('wheel', (e) => {
   e.preventDefault();
   zoomBy(e.deltaY > 0 ? 1.08 : 0.93);
 }, { passive: false });
+// with a mouse, an up/down drag on the car slides the page (like a finger on a phone); left/right still spins the car
+{
+  const stage = $('.stage');
+  let drag = null;
+  stage.addEventListener('pointerdown', (e) => {
+    drag = e.pointerType === 'mouse' && e.button === 0 ? { x: e.clientX, y: e.clientY, mode: '' } : null;
+  }, true);
+  stage.addEventListener('pointermove', (e) => {
+    if (!drag || !(e.buttons & 1)) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.mode) {
+      if (Math.hypot(dx, dy) < 6) return;
+      const inside = ride && rideP > 0.02; // inside the car a drag looks around
+      drag.mode = Math.abs(dy) > Math.abs(dx) * 1.2 && !inside && !document.fullscreenElement ? 'page' : 'car';
+      if (drag.mode === 'page') document.body.classList.add('page-drag');
+    }
+    if (drag.mode !== 'page') return;
+    e.stopPropagation(); // the car stays still while the page slides
+    if (!locks.size) scrollBy({ top: -dy, behavior: 'instant' });
+    drag.x = e.clientX; drag.y = e.clientY;
+  }, true);
+  const end = () => { drag = null; document.body.classList.remove('page-drag'); };
+  addEventListener('pointerup', end);
+  addEventListener('pointercancel', end);
+}
 $('#zoomIn').addEventListener('click', () => zoomBy(0.82));
 $('#zoomOut').addEventListener('click', () => zoomBy(1.22));
 $('#fullBtn').addEventListener('click', () => {
