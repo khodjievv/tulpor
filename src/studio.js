@@ -2,7 +2,7 @@
 //  1. a real photo studio around the car (big softboxes, dark gaps, a floor), mirrored in the paint and chrome
 //  2. shade in every gap and corner, worked out in advance for each car by tools/shade.mjs
 //  3. metal flakes in the paint, and sharper textures and edges
-import { BackSide, BufferAttribute, CubeCamera, HalfFloatType, LinearSRGBColorSpace, Mesh, NoToneMapping, RGBAFormat, Scene, ShaderMaterial, SphereGeometry, WebGLCubeRenderTarget } from 'three';
+import { BackSide, BufferAttribute, CubeCamera, HalfFloatType, LinearSRGBColorSpace, Mesh, NoToneMapping, RGBAFormat, Scene, ShaderMaterial, SphereGeometry, Vector2, Vector4, WebGLCubeRenderTarget } from 'three';
 import { inner } from './night.js';
 
 /* ---------- 1. the studio ---------- */
@@ -62,17 +62,27 @@ export const fetchShade = (id) => (files[id] ||= fetch(`/shade/${id}.bin?v=${__S
   return new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 }).catch((err) => { delete files[id]; console.warn('shade', id, err); return null; }));
 
+// a work lamp under the hood and one in the trunk: they come up as the lid opens
+const lamps = { value: [new Vector4(), new Vector4()] }, lampOn = { value: new Vector2() };
+export function lidLamp(key, t, at, wide) {
+  const i = key === 'hood' ? 0 : 1;
+  lamps.value[i].set(at.x, at.y + wide * 0.35, at.z, wide * 2.6);
+  lampOn.value.setComponent(i, Math.min(1, t * 1.6));
+}
+export const lampsOff = () => lampOn.value.set(0, 0);
+
 // teach a material to read the shade, and paint to glitter
 function patch(m, flakes) {
   if (m.userData.studio || !m.isMeshStandardMaterial) return;
   m.userData.studio = true;
   m.onBeforeCompile = (s) => {
+    s.uniforms.uLamp = lamps; s.uniforms.uLampOn = lampOn;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float shade; varying float vShade; varying vec3 vSpot;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShade = shade; vSpot = (modelMatrix * vec4(position, 1.)).xyz;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying float vShade; varying vec3 vSpot;
+        varying float vShade; varying vec3 vSpot; uniform vec4 uLamp[2]; uniform vec2 uLampOn;
         vec3 speck(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx) - .5; }`)
       .replace('#include <clearcoat_normal_fragment_maps>', `#include <clearcoat_normal_fragment_maps>
         ${flakes ? `{ // tiny metal flakes under the lacquer; they melt together when you step back
@@ -94,6 +104,17 @@ function patch(m, flakes) {
           #ifdef USE_SHEEN
             sheenSpecularIndirect *= ao;
           #endif
+          for (int i = 0; i < 2; i++) {
+            float on = i == 0 ? uLampOn.x : uLampOn.y;
+            if (on <= 0.) continue;
+            vec3 to = uLamp[i].xyz - vSpot; float far = length(to) / uLamp[i].w;
+            if (far >= 1.) continue;
+            vec3 l = normalize((viewMatrix * vec4(to, 0.)).xyz);
+            on *= pow(1. - far * far, 1.5) * smoothstep(.08, .4, vShade); // the inside only, not the paint around it
+            float lit = .3 + .7 * saturate(dot(geometryNormal, l));
+            reflectedLight.directDiffuse += on * lit * (diffuseColor.rgb * .85 + .03);
+            reflectedLight.directSpecular += on * .35 * pow(saturate(dot(geometryNormal, normalize(l + geometryViewDir))), 30.);
+          }
         }`);
   };
   m.customProgramCacheKey = () => 'studio' + (flakes ? flakes.size + '/' + flakes.amount : '');
@@ -139,18 +160,58 @@ export function dressCar(mv, { flakes, paints = [], unit = 1 }) {
 }
 export const carShapes = (mv) => shapesOf(inner(mv, 'scene').target);
 
-// sharper edges: the car is drawn with more pixels than the screen has; model-viewer lowers this by itself while things move
+// sharper edges: the car is drawn with more pixels than the screen has, as many as this machine can handle.
+// Phones and small laptops start lower; a machine that still cannot keep up goes down a level by itself (see easeMotion).
+const CAPS = [3.2e6, 2e6, 1.3e6, 0.8e6, 0.5e6]; // pixels drawn per frame, at most
+const weak = (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4;
+const phone = matchMedia('(pointer: coarse)').matches;
+let level = weak ? 2 : phone ? 1 : 0;
+let busyCpu = false; // the processor, not the graphics chip, is what holds this machine back
+export const lean = () => level > 0 || busyCpu;
+export function singleGlass(mv) { // two-sided glass is otherwise drawn twice
+  inner(mv, 'scene').model?.traverse((o) => { if (o.isMesh && o.material.transparent) o.material.forceSinglePass = true; });
+}
 export function sharpen() {
   const real = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio') || Object.getOwnPropertyDescriptor(Window.prototype, 'devicePixelRatio');
   if (!real?.get || !real.configurable) return;
-  Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get() { const d = real.get.call(window); return d >= 2 ? d : Math.max(d, Math.min(2, d * 1.5, Math.sqrt(3.2e6 / Math.max(1, innerWidth * innerHeight)))); /* about 3 million pixels at most, to spare the graphics memory */ } });
+  Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get() {
+    // the page is zoomed out on smaller screens, so an element's own pixels are smaller than the screen's
+    const d = real.get.call(window), z = +document.documentElement.style.getPropertyValue('--z') || 1;
+    const most = z * Math.sqrt(CAPS[level] / Math.max(1, innerWidth * innerHeight));
+    const want = z * (d >= 2 ? d : level < 2 ? Math.min(2, d * 1.5) : d);
+    return Math.min(want, Math.max(0.5, level || d < 2 ? most : want));
+  } });
 }
 
-// while the car moves it is drawn a little smaller (fast), and at full sharpness again the moment it stops
+// while the car moves it is drawn a little smaller (fast), and at full sharpness again the moment it stops.
+// Here too: the frame times of a moving car are measured, and a machine that stays slow gets a lower level for good.
 export function easeMotion(mv) {
   const r = inner(mv, 'renderer');
   if (!r?.updateRendererScale || r.__eased) return;
   r.__eased = true;
+  // on a new pixel ratio model-viewer measures the element on the screen, which is wrong while the page is zoomed
+  // or the car slides in (the car ended up small, in a corner): only the canvas has to change
+  const size = r.updateRendererSize.bind(r);
+  r.updateRendererSize = () => { const d = window.devicePixelRatio; if (d !== r.dpr) { r.dpr = d; r.width = -1; } size(); };
   const own = r.updateRendererScale.bind(r);
-  r.updateRendererScale = (delta) => { own(delta); if (r.scaleStep < 1) r.scaleStep = 1; };
+  let times = [], tried = null, rest = performance.now() + 2500; // the first moments are busy with loading
+  r.updateRendererScale = (delta) => {
+    own(delta); if (r.scaleStep < 1) r.scaleStep = 1;
+    const now = performance.now();
+    if (now < rest || delta > 4000 || document.hidden) return;
+    times.push(delta);
+    if (times.length < (delta > 120 ? 5 : 24)) return;
+    const mid = times.sort((a, b) => a - b)[times.length >> 1];
+    times = [];
+    if (tried && mid > tried.mid * 0.88) { // fewer pixels did not help: the processor is the slow one, so keep the sharp picture
+      level = tried.from; tried = null; rest = now + 20000; busyCpu = true; singleGlass(mv);
+    } else {
+      tried = null;
+      if (mid < 30 || level >= CAPS.length - 1) return;
+      tried = { mid, from: level };
+      level = Math.min(CAPS.length - 1, level + (mid > 120 ? 4 : mid > 60 ? 2 : 1));
+      rest = now + 700;
+    }
+    inner(mv, 'scene').queueRender(); // the renderer reads the new pixel ratio on its next frame
+  };
 }

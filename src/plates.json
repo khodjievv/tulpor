@@ -11,8 +11,16 @@
   "gls": [{"on":"gls_bumper_F_b001","dir":1,"p":[3.305,0.46,2.375],"hide":true},{"on":"gls_bumper_R_a_2","dir":-1,"p":[3.3,0.6138,-2.7201]}],
   "purosangue": [{"on":"Grille1_Geo_b","dir":1,"p":[0,0.4973,2.3926]},{"on":"Paint_Geo_b","dir":-1,"p":[0,0.6157,-2.4574]}],
   "roma": [{"on":"Paint_Geo_b","dir":1,"p":[0,0.37,2.291]},{"on":"Paint_Geo_trunk","dir":-1,"p":[0,0.4975,-2.3266]}],
-  "sf90": [{"on":"Paint_Geo_b","dir":1,"p":[0,0.4135,2.3504]},{"on":"Grille1_Geo_b","dir":-1,"p":[0,0.3849,-2.2353]}],
+  "sf90": [{"on":"Paint_Geo_b","dir":1,"p":[0,0.4135,2.3504]},{"on":"Grille1_Geo_b","dir":-1,"p":[0,0.3849,-2.334]}],
   "portofino": [{"on":"Badge_Geo_b","dir":1,"p":[0,0.3906,2.3071]},{"on":"Paint_Geo_trunk","dir":-1,"p":[0,0.4876,-2.2314]}],
   "m4": [{"on":"bumpers_b","dir":1,"p":[-0.0118,0.4061,2.4348]},{"on":"bumpers_b","dir":-1,"p":[-0.0118,0.5471,-2.3742]}],
-  "defender": [{"on":"Grille_tex_plane_b","dir":1,"p":[0,0.6064,2.6928]},{"on":"light__b","dir":-1,"p":[0,0.7059,-2.4249]}]
+  "defender": [{"on":"Grille_tex_plane_b","dir":1,"p":[0,0.6064,2.6928]},{"on":"light__b","dir":-1,"p":[0,0.7059,-2.4249]}],
+  "cullinan": [{"on":"main_col_b","dir":1,"p":[0,0.5251,2.7662]},{"on":"main_col_b","dir":-1,"p":[0,0.7511,-2.5542]}],
+  "bentayga": [{"on":"Coloured_Geo_b","dir":1,"p":[0,0.4827,2.5295]},{"on":"Paint_Geo_b","dir":-1,"p":[0,0.6523,-2.6486]}],
+  "contgt18": [{"on":"Paint_Geo_b","dir":1,"p":[0,0.3927,2.42]},{"on":"Paint_Geo_b","dir":-1,"p":[0,0.5332,-2.3807]}],
+  "g550": [{"on":"car_mercedesbenz_gclass_2013_MeshM_Paint_Metal_High_b","dir":1,"p":[0,0.4,2.2351]},{"on":"car_mercedesbenz_gclass_2013_MeshM_LicensePlate_High_b","dir":-1,"p":[0,0.2289,-2.0972]}],
+  "x7m60i": [{"on":"Meshpart44_b","dir":1,"p":[0.004,0.558,2.483]},{"on":"Nummernschild2_trunk","dir":-1,"p":[-0.013,0.976,-2.612]}],
+  "x7": [{"on":"Bumpef00111_b","dir":1,"p":[0.0029,0.5206,2.4538]},{"on":"Bootok0161_trunk","dir":-1,"p":[0.0005,1.016,-2.604]}],
+  "x5": [{"on":"_1G_2020BMWX5M50i_4_G_2020BMWX5M50i_4_2020BMWX5M50i_lambert3SG_b","dir":1,"p":[0,0.5149,2.4689]},{"on":"_1G_2020BMWX5M50i_2_G_2020BMWX5M50i_2_CarPaint_Flakes_CobaltBlue_1_trunk","dir":-1,"p":[0,0.6925,-2.3823]}],
+  "rrsport": [{"on":"_2023_Land_Rover_Range_Rover_Sport_Firenze_Red_b","dir":1,"p":[0,0.5241,2.4926]},{"on":"_2023_Land_Rover_Range_Rover_Sport_Firenze_Red_b","dir":-1,"p":[0,0.7048,-2.4532]}]
 }

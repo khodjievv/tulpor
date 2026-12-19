@@ -62,7 +62,7 @@ window.shoot = async (id) => {
   await wait(120);
   mv.cameraOrbit = `${theta(1.5)}deg 80deg 106%`;
   mv.jumpCameraToGoal();
-  if (!car.still) { lightsOn(mv, parts); await wait(1450); } else await wait(400);
+  if (!car.still) { lightsOn(mv, parts, car.id); await wait(1450); } else await wait(400);
   await card(id, 0);
   if (!car.still) { lightsOff(mv, true); await wait(100); }
   // close-ups: headlight, wheel, cabin, rear light

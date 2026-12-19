@@ -13,7 +13,7 @@ const inp = await io.read(src);
 const out = new Document(); out.createBuffer();
 const coat = out.createExtension(KHRMaterialsClearcoat);
 const scene = out.createScene('car');
-const short = (s) => s.replace(/Ferrari_[A-Za-z0-9]+_20\d\d_?/, '').replace(/_Material$/, '').replace(/[^A-Za-z0-9_]/g, '_');
+const short = (s) => s.replace(/^b:(Body_lodA)?(Kit1_)?/i, '').replace(/^red_glass$/, 'RED_GLASS').replace(/Ferrari_[A-Za-z0-9]+_20\d\d_?/, '').replace(/_Material$/, '').replace(/[^A-Za-z0-9_]/g, '_');
 
 /* materials */
 const texOf = new Map();
@@ -47,10 +47,10 @@ async function material(m) {
   } else if (/^Window/.test(n)) o.setBaseColorFactor([0.02, 0.025, 0.03, 0.3]).setRoughnessFactor(0.03).setAlphaMode('BLEND').setBaseColorTexture(null);
   else if (/RED_GLASS/.test(n)) o.setBaseColorFactor([0.42, 0.004, 0.006, 0.62]).setRoughnessFactor(0.05).setAlphaMode('BLEND');
   else if (/CHROME/.test(n)) o.setBaseColorFactor([0.3, 0.3, 0.31, 1]).setMetallicFactor(1).setRoughnessFactor(0.22);
-  else if (/Wheel/.test(n)) o.setMetallicRoughnessTexture(await bake(map, 'mr')).setMetallicFactor(1).setRoughnessFactor(1);
+  else if (/Wheel|^wheel$|Combined1_Src4SG5/.test(n) && map) o.setMetallicRoughnessTexture(await bake(map, 'mr')).setMetallicFactor(1).setRoughnessFactor(1);
   else if (/Light/.test(n)) o.setRoughnessFactor(0.22).setMetallicFactor(0.25);
   else if (/Carbon/.test(n)) o.setRoughnessFactor(0.3).setMetallicFactor(0.2);
-  else if (/Calliper/.test(n)) { o.setRoughnessFactor(0.3); if (!map) o.setBaseColorFactor(cfg.calliper || [0.5, 0.01, 0.01, 1]); }
+  else if (/Call?iper/i.test(n)) { o.setRoughnessFactor(0.3); if (!map) o.setBaseColorFactor(cfg.calliper || [0.5, 0.01, 0.01, 1]); }
   else if (/Coloured|Grille/.test(n)) o.setRoughnessFactor(0.45);
   else if (/Badge/.test(n)) o.setRoughnessFactor(0.3).setMetallicFactor(0.3);
   else if (/Interior|SeatBelt/.test(n)) { o.setRoughnessFactor(0.7); if (/ColourZone/.test(n) && cfg.leather) o.setBaseColorFactor([...cfg.leather, 1]); }
@@ -70,29 +70,48 @@ async function own(m) {
     o.setMetallicFactor(metal).setRoughnessFactor(rough).setMetallicRoughnessTexture(null);
     if (cl) o.setExtension('KHR_materials_clearcoat', coat.createClearcoat().setClearcoatFactor(1).setClearcoatRoughnessFactor(0));
   }
+  if (cfg.opaque && (cfg.opaque === true || new RegExp(cfg.opaque).test(n)) && !(hit && hit[1][0] !== null)) o.setAlphaMode('OPAQUE').setBaseColorFactor([...o.getBaseColorFactor().slice(0, 3), 1]);
+  for (const [k, f] of Object.entries(cfg.tex || {})) if (new RegExp('^(' + k + ')$', 'i').test(n)) { // a picture from another file
+    if (!texOf.has(f)) texOf.set(f, out.createTexture(f.replace(/.*\//, '')).setImage(await sharp(f).resize(2048, 2048, { fit: 'inside', withoutEnlargement: true }).removeAlpha().png().toBuffer()).setMimeType('image/png'));
+    o.setBaseColorTexture(texOf.get(f)).setBaseColorFactor([1, 1, 1, 1]);
+  }
   if (tint) o.setBaseColorFactor([...tint, 1]);
   mats.set(m, o); return o;
 }
-let lensMat = null;
+let lensMat = null, hideMat = null;
 const lens = () => (lensMat ||= out.createMaterial('clearcover').setDoubleSided(true).setAlphaMode('BLEND').setBaseColorFactor([0.5, 0.52, 0.55, 0.08]).setMetallicFactor(0).setRoughnessFactor(0.02));
 
 /* pieces */
 const within = (b, x0, x1, y0, y1, z0, z1) => b.lo[0] >= x0 && b.hi[0] <= x1 && b.lo[1] >= y0 && b.hi[1] <= y1 && b.lo[2] >= z0 && b.hi[2] <= z1;
 const tally = {};
+// "panel": [x, z0, z1, top]: the size of the front door's own panel. Hinges, locks and seals that stick out of it stay on the body
+function loose(b, name, mesh) {
+  if (!cfg.panel || !name.startsWith('door_f')) return false;
+  const [x, z0, z1, top] = cfg.panel, far = Math.max(b.hi[0], -b.lo[0]);
+  if (far > 1 || /^(Window|Interior)/.test(mesh) || (b.hi[1] - b.lo[1] > 0.25 && b.hi[2] - b.lo[2] > 0.4)) return false; // the mirror, the glass, the lining, the skin
+  if (b.lo[2] < z0 - 0.015 || b.hi[2] > z1 + 0.015) return true;
+  if (/^Coloured/.test(mesh) && far < x) return true;
+  return !!top && b.lo[1] > top - 0.05 && b.t < 360 && far < 0.84 && !/^Window/.test(mesh);
+}
 function partOf(b, mesh, mat) {
   for (const [k, rx] of Object.entries(cfg.whole || {})) if (new RegExp(rx).test(mesh)) return k;
   if (cfg.spare && !/^light|VPLEP0447|VPLWY|^Ant|^Camera/.test(mesh) && b.hi[2] < cfg.spare && b.lo[1] > 0.38 && Math.max(-b.lo[0], b.hi[0]) < 0.5) return 'trunk'; // the spare wheel rides on the tailgate
-  if (cfg.fixed && new RegExp(cfg.fixed).test(mesh)) return 'body';
+  if (cfg.fixed && new RegExp(cfg.fixed).test(mesh + ' ' + mat)) return 'body';
   if (/wheel|calliper|polySurface/i.test(mesh + mat)) return 'body';
+  if (cfg.wheel && [b.lo, b.hi].every((p) => [b.lo, b.hi].every((q) => Math.hypot(p[2] - cfg.wheel[0], q[1] - cfg.wheel[1]) < cfg.wheel[2]))) return 'body'; // bits of the rear wheel
   const inside = /^Interior|^SeatBelt|^Engine|ManufacturerPlate/.test(mesh);
   for (const [s, name, box] of [[1, 'door_fl', cfg.door], [-1, 'door_fr', cfg.door], [1, 'door_rl', cfg.rdoor], [-1, 'door_rr', cfg.rdoor]]) {
     if (!box) continue;
     if ( /^SeatBelt|^Light|^Engine|ManufacturerPlate/.test(mesh)) break;
     const [y0, y1, z0, z1] = box, x0 = s > 0 ? cfg.doorX : -1.3, x1 = s > 0 ? 1.3 : -cfg.doorX;
-    if (within(b, x0, x1, y0, y1, z0, z1) && (!inside || Math.abs(b.lo[0] + b.hi[0]) / 2 >= cfg.cardX) && !(cfg.sill && b.hi[1] < cfg.sill)) return name;
+    if (within(b, x0, x1, y0, y1, z0, z1) && (!inside || Math.abs(b.lo[0] + b.hi[0]) / 2 >= cfg.cardX) && !(cfg.sill && b.hi[1] < cfg.sill) && !loose(b, name, mesh)) return name;
   }
+  // "lining": the frame and mat under the hood, known by mesh and number of triangles; left behind they would cover the engine
+  if (b.lo[2] > 0.8 && b.lo[1] > cfg.hood?.[1] - 0.1 && Math.abs(b.lo[0] + b.hi[0]) < 0.4 && Object.entries(cfg.lining || {}).some(([k, sizes]) => new RegExp(k).test(mesh) && sizes.includes(b.t / 3))) return 'hood';
   for (const name of ['hood', 'trunk']) {
     if (!cfg[name]) continue;
+    if (cfg.stay && new RegExp(cfg.stay).test(mesh)) continue; // lies over the opening but does not belong to the lid
+    if (name === 'trunk' && cfg.stayX && /^Paint/.test(mesh) && Math.max(b.lo[0], -b.hi[0]) > cfg.stayX) continue;
     const [x, y0, y1, z0, z1] = cfg[name];
     const ok = cfg[name + 'Mesh'] ? new RegExp(cfg[name + 'Mesh']).test(mesh + ' ' + mat) : name === 'hood' ? /^(body:)?Paint|^body|^Badge/.test(mesh) : !inside;
     const w = /^Paint/.test(mesh) ? x : cfg[name + 'X'] || x; // lamps beside the lid stay on the body
@@ -104,15 +123,20 @@ const buckets = new Map(); // part|mesh|material -> { pos, nor, uv }
 for (const node of inp.getRoot().listNodes()) {
   const mesh = node.getMesh(); if (!mesh) continue;
   const M = node.getWorldMatrix().map((v, i) => (i % 4 === 3 ? v : v * (i < 15 ? cfg.scale : 1)));
+  if (cfg.nose) { // turn the car so its nose points to +z ("nose": the way it points now, [x, z])
+    const l = Math.hypot(...cfg.nose), c = cfg.nose[1] / l, sn = cfg.nose[0] / l;
+    for (let k = 0; k < 16; k += 4) { const x = M[k], z = M[k + 2]; M[k] = c * x - sn * z; M[k + 2] = sn * x + c * z; }
+  }
+  if (cfg.move) for (let a = 0; a < 3; a++) M[12 + a] += cfg.move[a];
   const det = M[0] * (M[5] * M[10] - M[9] * M[6]) - M[4] * (M[1] * M[10] - M[9] * M[2]) + M[8] * (M[1] * M[6] - M[5] * M[2]);
-  let mname = node.getName().replace(/^body:/, ''); if (/^polySurface/.test(mname)) mname = 'polySurface'; if (new RegExp(cfg.skip || 'ManufacturerPlate').test(mname)) continue;
+  let mname = node.getName().replace(/^body:/, '').replace(/^b:(Body_lodA)?(Kit1_)?/i, ''); if (/^polySurface/.test(mname)) mname = 'polySurface'; if (new RegExp(cfg.skip || 'ManufacturerPlate').test(mname)) continue;
   const was = mname;
   for (const [k, v] of Object.entries(cfg.rename || {})) if (new RegExp('^(' + k + ')$').test(was)) mname = v;
   for (const prim of mesh.listPrimitives()) {
     const P = prim.getAttribute('POSITION'), N = prim.getAttribute('NORMAL'), T = prim.getAttribute('TEXCOORD_0');
     const n = P.getCount(), I = prim.getIndices()?.getArray() || Uint32Array.from({ length: n }, (_, i) => i);
     const W = new Float64Array(n * 3), v = [0, 0, 0], key = new Map(), weld = new Int32Array(n);
-    const raw = cfg.raw && new RegExp(cfg.raw).test(mname);
+    const raw = cfg.raw && new RegExp(cfg.raw).test(mname + ' ' + (prim.getMaterial()?.getName() || ''));
     for (let i = 0; i < n; i++) {
       P.getElement(i, v);
       for (let r = 0; r < 3; r++) W[i * 3 + r] = M[r] * v[0] + M[4 + r] * v[1] + M[8 + r] * v[2] + M[12 + r];
@@ -133,10 +157,31 @@ for (const node of inp.getRoot().listNodes()) {
       if (process.env.LIST && b.part === 'body' && b.t > +process.env.LIST * 3) console.log(mname, mn, b.t / 3, b.lo.map((x) => x.toFixed(2)).join(), '->', b.hi.map((x) => x.toFixed(2)).join());
     }
     const outMat = await material(mat);
+    // "seats": {"box":[x,y0,y1,z0,z1],"mat":"regex","look":[r,g,b,metal,rough],"fl":...}: pieces in that box become leather
+    const hide = cfg.seats && new RegExp(cfg.seats.mat).test(mn) ? (hideMat ||= out.createMaterial('Leather').setDoubleSided(true).setBaseColorFactor([...cfg.seats.look.slice(0, 3), 1]).setMetallicFactor(cfg.seats.look[3]).setRoughnessFactor(cfg.seats.look[4])) : null;
+    if (hide) { const [x, y0, y1, z0, z1] = cfg.seats.box; for (const b of box.values()) b.hide = within(b, -x, x, y0, y1, z0, z1) && !(cfg.seats.not && new RegExp(cfg.seats.not).test(mname)); }
     for (let i = 0; i < I.length; i += 3) {
       const b = box.get(find(weld[I[i]]));
-      const m = b.lens ? lens() : outMat;
-      const label = mname === 'polySurface' ? mn : mname.replace(/_Geo.*$/, '_Geo');
+      const m = b.lens ? lens() : b.hide ? hide : outMat;
+      let card = cfg.card && b.part === 'body' && new RegExp(cfg.card[0]).test(mname);
+      if (cfg.wall && new RegExp(cfg.wall.mat).test(mn) && b.part === 'body') { // the door lining is one with the cabin tub: what stands in the doorway goes with the doors
+        const { x, y, z } = cfg.wall; card = [0, 1, 2].every((k) => { const q = I[i + k] * 3; return Math.abs(W[q]) > x && W[q] * W[I[i] * 3] > 0 && W[q + 1] > y[0] && W[q + 1] < y[1] && W[q + 2] > z[0] && W[q + 2] < z[1]; });
+      } // one inner panel along both doors: parted at the middle post
+      if (card) {
+        const s = W[I[i] * 3] > 0 ? 'l' : 'r', mid = cfg.wall ? cfg.wall.mid : cfg.card[1];
+        for (const [part, sign] of [['door_f' + s, 1], ['door_r' + s, -1]]) {
+          const pts = [0, 1, 2].map((k) => { const q = I[i + k]; N.getElement(q, v); const w = [0, 1, 2].map((r) => M[r] * v[0] + M[4 + r] * v[1] + M[8 + r] * v[2]), l = Math.hypot(...w) || 1; return [W[q * 3], W[q * 3 + 1], W[q * 3 + 2], ...w.map((x) => x / l)]; });
+          if (det < 0) pts.reverse();
+          const D = pts.map((p) => (p[2] - mid) * sign), poly = [];
+          for (let k = 0; k < 3; k++) { const j = (k + 1) % 3; if (D[k] >= 0) poly.push(pts[k]); if (D[k] >= 0 !== D[j] >= 0) { const t = D[k] / (D[k] - D[j]); poly.push(pts[k].map((x, e) => x + (pts[j][e] - x) * t)); } }
+          if (poly.length < 3) continue;
+          const id = part + '|card|' + m.getName(); let o = buckets.get(id); if (!o) buckets.set(id, o = { part, name: 'card', m, pos: [], nor: [], uv: [], idx: [], seen: new Map() });
+          const at = o.pos.length / 3; for (const p of poly) { o.pos.push(p[0], p[1], p[2]); o.nor.push(p[3], p[4], p[5]); o.uv.push(0, 0); }
+          for (let k = 1; k < poly.length - 1; k++) o.idx.push(at, at + k, at + k + 1);
+        }
+        continue;
+      }
+      const label = mname === 'polySurface' || cfg.merge ? mn : mname.replace(/_Geo.*$/, '_Geo');
       const id = b.part + '|' + (b.lens ? 'cover' : label) + '|' + m.getName();
       let o = buckets.get(id); if (!o) buckets.set(id, o = { part: b.part, name: b.lens ? 'cover' : label, m, pos: [], nor: [], uv: [], idx: [], seen: new Map() });
       const tri = det < 0 ? [I[i], I[i + 2], I[i + 1]] : [I[i], I[i + 1], I[i + 2]];

@@ -8,7 +8,15 @@ import { findPaint } from './finish.js';
 const LIGHT = /head ?light|headlamp|tail ?light|taillamp|rear ?light|brake ?light|stop ?light|runninglight|running_light|drl|reverselight|lightemissive|light_geo|lights?_|_lights?|lamp|signal|indicator|highbeam|lowbeam|blinker|glass[LRC]?(?:HL|TL)_|chassis ?light|\blighta\b/i; // glassLTL_ = a game rip's tail-lamp lens
 // housings, frames and trim inside a lamp assembly stay as they are; only the emitters and lenses light up
 const TRIM = /black|plastic(?!ridges)|frame|chrome|housing|screw|paint|rubber|carbon|metal|body_|bumper|bamper|_mount|bracket/i;
-const NOT = /interior|int_|cabin|dash|roof ?light|dome|reading|switch|button|lightbar_int|plate|license|licence|shadow|back ?light_|stalk|decals|mirror/i; // 'backlight' is the rear window
+const NOT = /interior|int_|cabin|dash|roof ?light|dome|reading|switch|button|lightbar_int|plate|license|licence|shadow|back ?light_|stalk|decals|mirror|M_GlassLights/i; // (the G 550 calls its windows GlassLights) 'backlight' is the rear window
+
+// cars whose lamps have no telling names, or are only painted on: which meshes shine, and where each left lamp sits
+const OWN = {
+  cullinan: { re: /^farp_b$/, full: [2.2, 0.5], at: [[0.72, 0.93, 2.5], [0.83, 0.9, -2.34]] },
+  x7: { re: /^(Fari0011_b|Fari0121_b|Bootok0121_trunk)$/, full: [1.2, 0.3], at: [[0.68, 0.86, 2.22], [0.74, 1.07, -2.5]] },
+  x7m60i: { re: /^(Brake21_b|Rrl1_b)$/, at: [null, [0.76, 1.05, -2.48]] },
+  rrsport: { re: /RedMain|_DRLs_b/, at: [[0.66, 0.94, 2.28], [0.72, 1.17, -2.32]] },
+};
 
 const sceneOf = (mv) => {
   const sym = Object.getOwnPropertySymbols(mv).find((s) => s.description === 'scene');
@@ -76,11 +84,25 @@ function aim() {
   }
 }
 
-export function lightsOn(mv, parts) {
+export function isLamp(o, root, id) {
+  if (!o.isMesh) return false;
+  if (OWN[id]?.re.test(o.name)) return true;
+  let name = '';
+  for (let p = o; p && p !== root; p = p.parent) name += ' ' + (p.name || '');
+  name += ' ' + (o.material?.name || '');
+  if (!LIGHT.test(name) || NOT.test(name)) return false;
+  // game rips name materials 'model | material | binding': only the material part counts
+  const mn = (o.material?.name || '').split('|');
+  const label = (o.name || '') + ' ' + (mn.length > 2 ? mn[1] : mn[0]);
+  return !TRIM.test(label.replace(/lights?_lod/ig, ''));
+}
+
+export function lightsOn(mv, parts, id) {
   clear();
   const scene = sceneOf(mv);
   const root = scene?.target;
   if (!root) return 0;
+  const own = OWN[id];
   root.updateMatrixWorld(true);
   // the car alone: model-viewer hangs its (unnamed) shadow planes under the same root
   const carBox = new Box3();
@@ -95,18 +117,7 @@ export function lightsOn(mv, parts) {
   const spots = { '1,1': new Box3(), '1,-1': new Box3(), '-1,1': new Box3(), '-1,-1': new Box3() };
   const spot = (end, p) => spots[`${end},${Math.sign(p[W] - center[W]) || 1}`];
   const meshes = [];
-  root.traverse((o) => {
-    if (!o.isMesh) return;
-    let name = '';
-    for (let p = o; p && p !== root; p = p.parent) name += ' ' + (p.name || '');
-    name += ' ' + (o.material?.name || '');
-    if (!LIGHT.test(name) || NOT.test(name)) return;
-    // game rips name materials 'model | material | binding': only the material part counts
-    const mn = (o.material?.name || '').split('|');
-    const own = (o.name || '') + ' ' + (mn.length > 2 ? mn[1] : mn[0]);
-    if (TRIM.test(own.replace(/lights?_lod/ig, ''))) return;
-    meshes.push(o);
-  });
+  root.traverse((o) => { if (isLamp(o, root, id)) meshes.push(o); });
   const glassy = (m) => m.material.transparent || m.material.opacity < 1 || /glass|lens/i.test(m.name + m.material.name);
   const lamps = [];
   for (const m of meshes) {
@@ -159,10 +170,17 @@ export function lightsOn(mv, parts) {
         if (glass) { mat.opacity = known ? 0.45 : Math.max(mat.opacity, 0.85); mat.transmission = 0; }
         full = known ? (bulb ? 0.95 : glass ? 0.12 : 0.16) : glass ? 0.45 : 0.72;
       }
+      if (own?.full && own.re.test(m.name)) { full = own.full[end > 0 ? 0 : 1]; if (end > 0) mat.emissiveMap = mat.map || null; }
       m.material = mat;
       lit.push({ m, old, full });
     }
   }
+
+  // lamps placed by hand: the glare belongs exactly there
+  own?.at.forEach((at, i) => at && [1, -1].forEach((s) => {
+    const p = root.localToWorld(new Vector3(at[0] * s, at[1], at[2]));
+    spot(i ? -1 : 1, p).setFromCenterAndSize(p, new Vector3(0.12, 0.08, 0.06));
+  }));
 
   if (window.__lamps) window.__lamps = Object.fromEntries(Object.entries(spots).filter(([, b]) => !b.isEmpty())); // for tools/points.html
   deepenPaint(root);

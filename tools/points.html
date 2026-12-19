@@ -30,7 +30,7 @@ window.points = async (id) => {
   const at = (f, sd, h) => c.clone().addScaledVector(n, f * len).addScaledVector(s, sd * size[W]).setY(box.min.y + h * size.y);
   const dir = (f, sd, u) => new Vector3().addScaledVector(n, f).addScaledVector(s, sd).addScaledVector(up, u).normalize();
   // lamps
-  window.__lamps = {}; lightsOn(mv, parts); const lamps = window.__lamps; window.__lamps = null; lightsOff(mv, true);
+  window.__lamps = {}; lightsOn(mv, parts, car.id); const lamps = window.__lamps; window.__lamps = null; lightsOff(mv, true);
   const front = n[L], side = s[W];
   const lamp = (end) => Object.entries(lamps).filter(([k]) => +k.split(',')[0] === end).sort((a, b) => b[0].endsWith(',' + side) - a[0].endsWith(',' + side))[0]?.[1];
   const pf = parts?.front || 1;

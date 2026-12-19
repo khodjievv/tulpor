@@ -19,14 +19,17 @@ function springStep(x, v, target, omega, dt) {
   return [target + (d + c * dt) * e, (c - omega * (d + c * dt)) * e];
 }
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const R_OUT = 26, INSET = 8, R_IN = R_OUT - INSET, OMEGA = 6;
+const R_OUT = 26, INSET = 8, R_IN = R_OUT - INSET;
+// on phones nothing changes size while it moves (that made every frame slow): the picture is cut and scaled instead
+const lite = matchMedia('(max-width: 860px), (pointer: coarse)').matches;
+const OMEGA = lite ? 9 : 6;
 const arrow = (d) => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 
 // { title, author, synopsis, stats: [{ value, label, restOnly }], scenes: [{ src, alt }], resumeLabel, onResume, onWarm }
 export function morphCard({ title, author, synopsis, stats, scenes, resumeLabel, onResume, onWarm }) {
   const n = scenes.length;
   const card = document.createElement('div');
-  card.className = 'rmc-card';
+  card.className = lite ? 'rmc-card lite' : 'rmc-card';
   card.tabIndex = 0;
   card.setAttribute('role', 'group');
   card.setAttribute('aria-label', `${author} ${title}`);
@@ -84,21 +87,30 @@ export function morphCard({ title, author, synopsis, stats, scenes, resumeLabel,
     const mf = lead(m, 1.5), mt = lead(m, 2.4), mb = lead(m, 3);
     const at = ([a, b], k) => ({ x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), w: lerp(a.w, b.w, k), h: lerp(a.h, b.h, k) });
     const f = at(g.frame, mf), fb = f.y + f.h;
-    place(L.frame, f); size(L.frame, f);
-    L.frame.style.borderRadius = `${lerp(R_OUT + 1, R_IN, mf)}px`;
+    if (lite) {
+      const a = g.frame[0];
+      L.frame.style.clipPath = `inset(${f.y - a.y}px ${a.x + a.w - f.x - f.w}px ${a.y + a.h - f.y - f.h}px ${f.x - a.x}px round ${lerp(R_OUT + 1, R_IN, mf)}px)`;
+    } else {
+      place(L.frame, f); size(L.frame, f);
+      L.frame.style.borderRadius = `${lerp(R_OUT + 1, R_IN, mf)}px`;
+    }
     L.scrim.style.opacity = 1 - seg(m, 0, 0.5);
     const ctl = seg(m, 0.9, 1);
     L.ctl.style.opacity = ctl;
     L.ctl.style.visibility = ctl > 0.6 ? 'visible' : 'hidden';
     L.slides.forEach((img, j) => {
       const o = ringOffset(j, s0, n), near = Math.abs(o) < 0.999;
-      img.style.transform = `translate3d(${near ? o * f.w : 2 * f.w}px,0,0)`;
+      if (lite) { // a square picture as tall as the cut-out, its middle on the middle of the cut-out
+        const a = g.frame[0], side = Math.max(f.w, f.h), k = side / Math.max(a.w, a.h);
+        img.style.transform = `translate3d(${f.x - a.x + f.w / 2 - Math.max(a.w, a.h) / 2 + (near ? o * f.w : 2 * f.w)}px,${f.y - a.y + f.h * 0.5 - Math.max(a.w, a.h) / 2 - (side - f.h) * 0.05}px,0) scale(${k})`;
+      } else img.style.transform = `translate3d(${near ? o * f.w : 2 * f.w}px,0,0)`;
       img.style.visibility = near ? 'visible' : 'hidden';
     });
     const t = at(g.title, mt);
-    place(L.title, t); L.title.style.width = `${t.w + 1}px`; L.title.style.fontSize = `${lerp(27, 31, mt)}px`; ink(L.title, t, fb);
+    if (lite) { const k = lerp(27, 31, mt) / 31; L.title.style.transform = `translate3d(${t.x}px,${t.y}px,0) scale(${k})`; ink(L.title, { ...t, y: t.y / k, h: t.h / k }, fb / k); }
+    else { place(L.title, t); L.title.style.width = `${t.w + 1}px`; L.title.style.fontSize = `${lerp(27, 31, mt)}px`; ink(L.title, t, fb); }
     const a = at(g.author, mt);
-    place(L.author, a); L.author.style.width = `${a.w + 1}px`; ink(L.author, a, fb);
+    place(L.author, a); if (!lite) L.author.style.width = `${a.w + 1}px`; ink(L.author, a, fb);
     const b = at(g.btn, mb), cut = inkCut(b.y, b.h, fb);
     place(L.btn, b); size(L.btn, b); place(L.shadow, b); size(L.shadow, b);
     L.shadow.style.opacity = cut[1] / Math.max(b.h, 1);
@@ -134,6 +146,14 @@ export function morphCard({ title, author, synopsis, stats, scenes, resumeLabel,
       dividers: [...A.querySelectorAll('.rmc-gdiv')].map(r),
       synopsis: r(B.querySelector('.rmc-syn')),
     };
+    if (lite) {
+      const [a, b] = geo.frame, side = Math.max(a.w, a.h);
+      place(L.frame, a); size(L.frame, a);
+      for (const img of L.slides) img.style.width = img.style.height = `${side}px`;
+      place(L.ctl, { x: b.x - a.x, y: b.y - a.y }); size(L.ctl, b);
+      L.title.style.width = `${geo.title[1].w + 1}px`; L.title.style.fontSize = '31px';
+      L.author.style.width = `${Math.max(geo.author[0].w, geo.author[1].w) + 1}px`;
+    }
     draw();
   }
   function step(now) {
@@ -152,7 +172,8 @@ export function morphCard({ title, author, synopsis, stats, scenes, resumeLabel,
     card.dataset.open = open;
     goal = open ? 1 : 0;
     if (open) { // the close-ups are only fetched once somebody looks at the card
-      for (const img of L.slides) if (img.dataset.src) { img.loading = 'eager'; img.src = img.dataset.src; delete img.dataset.src; }
+      const fetchAll = () => { for (const img of L.slides) if (img.dataset.src) { img.loading = 'eager'; img.src = img.dataset.src; delete img.dataset.src; } };
+      if (lite) setTimeout(fetchAll, 650); else fetchAll(); // not while the card is turning
       onWarm?.();
     }
     kick();

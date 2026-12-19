@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#eceef1" />
   <title>Tulpor — 3D Car Showroom, Tashkent</title>
-  <meta name="description" content="Tulpor is a 3D car showroom in Tashkent. Spin every car in 3D and book a test drive. Nothing is sold online." />
+  <meta name="description" content="Tulpor is a 3D car showroom in Tashkent. Spin every car in 3D open it up, compare two cars and work out the monthly price. Nothing is sold online." />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -40,11 +40,11 @@
           <a class="pill on" href="#top" aria-current="page">Showroom</a>
           <a class="pill" href="#specs-section">Specs</a>
           <a class="pill" href="#collection">Collection</a>
-          <a class="pill" href="#drive">Test drive</a>
+          <a class="pill" href="#plan">Plan &amp; compare</a>
           <a class="pill" href="#visit">Visit us</a>
         </nav>
         <div class="nav-end">
-          <a class="ic" href="#drive" aria-label="Book a test drive" title="Book a test drive"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M5 18.5V7.5A2.5 2.5 0 0 1 7.5 5h9A2.5 2.5 0 0 1 19 7.5v6a2.5 2.5 0 0 1-2.5 2.5H9l-4 2.5Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 10.5h.01M12 10.5h.01M15 10.5h.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></a>
+          <a class="ic" href="#plan" aria-label="Monthly payment and comparison" title="Monthly payment and comparison"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 7.5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M8.8 12h.01M12 12h.01M15.2 12h.01M8.8 16h.01M12 16h.01M15.2 16h.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></a>
           <a class="ic" href="#visit" aria-label="Visit us" title="Visit us"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></a>
         </div>
       </header>
@@ -73,7 +73,7 @@
             <p class="about glass" id="about" hidden></p>
             <div class="price-row">
               <span class="price" id="price"></span>
-              <a class="cta" href="#drive" id="driveBtn">Book a test drive</a>
+              <a class="cta" href="#plan" id="driveBtn">Monthly price</a>
             </div>
           </div>
 
@@ -96,12 +96,12 @@
             </div>
             <button class="ic dark" type="button" id="carNextBtn" aria-label="Next car">→</button>
           </div>
-          <span class="drag-hint" aria-hidden="true"><span class="mouse">drag or swipe sideways to spin · ctrl + scroll to zoom · point at a door · scroll down to get in</span><span class="touch">swipe the car to spin · tap Doors, Hood or Trunk to open them</span></span>
+          <span class="drag-hint" aria-hidden="true"><span class="mouse">drag or swipe sideways to spin · ctrl + scroll to zoom · point at a door · scroll down to get in</span><span class="touch">swipe the car to spin it</span></span>
           <div class="tools" role="group" aria-label="Camera">
             <button class="tool wide part" type="button" id="doorsBtn" data-part="doors" aria-pressed="false" title="Open the doors"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 20V5.5a1.5 1.5 0 0 1 1.1-1.45l9-2.4A1.5 1.5 0 0 1 18 3.1V20M4 20h16M14 12h1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Doors</span></button>
-            <button class="tool wide part" type="button" id="hoodBtn" data-part="hood" aria-pressed="false" title="Open the hood (kapot)"><span>Hood</span></button>
-            <button class="tool wide part" type="button" id="trunkBtn" data-part="trunk" aria-pressed="false" title="Open the trunk (bagaj)"><span>Trunk</span></button>
-            <button class="tool wide engine" type="button" id="engineBtn" aria-pressed="false" title="Start the engine: all lights on"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 6.5v5.5M9 8.3a4.6 4.6 0 1 0 6 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Start engine</span></button>
+            <button class="tool wide part" type="button" id="hoodBtn" data-part="hood" aria-pressed="false" title="Open the hood (kapot)"><svg class="tc" viewBox="0 0 28 20" width="28" height="20" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 14.5v-3.2l5-1.1 3.6-3.7h7l4 3.9 4.4 1v3.1" /><circle cx="7.6" cy="15" r="2.1"/><circle cx="20.6" cy="15" r="2.1"/><path d="M9.9 15h8.4"/><path class="flap" style="transform-origin:21.4px 10.4px" d="M21.4 10.4l4.6 1" stroke-width="2.2"/></g></svg><span>Hood</span></button>
+            <button class="tool wide part" type="button" id="trunkBtn" data-part="trunk" aria-pressed="false" title="Open the trunk (bagaj)"><svg class="tc" viewBox="0 0 28 20" width="28" height="20" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 14.5v-3.2l5-1.1 3.6-3.7h7l4 3.9 4.4 1v3.1" /><circle cx="7.6" cy="15" r="2.1"/><circle cx="20.6" cy="15" r="2.1"/><path d="M9.9 15h8.4"/><path class="flap" style="transform-origin:7px 10.2px" d="M7 10.2l-5 1.1" stroke-width="2.2"/></g></svg><span>Trunk</span></button>
+            <button class="tool wide engine" type="button" id="engineBtn" aria-pressed="false" title="Start the engine: all lights on"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 6.5v5.5M9 8.3a4.6 4.6 0 1 0 6 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Start<i> engine</i></span></button>
             <button class="tool wide" type="button" id="pointsBtn" aria-pressed="false" title="Look at the materials up close"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m16 16 4 4M11 8.5v5M8.5 11h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Details</span></button>
             <button class="tool wide" type="button" id="tourBtn"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>360° tour</span></button>
             <button class="tool" type="button" id="zoomOut" aria-label="Zoom out">−</button>
@@ -135,28 +135,26 @@
           <div id="brands"></div>
         </section>
 
-        <section class="drive" id="drive" aria-labelledby="driveTitle">
+        <section class="drive" id="plan" aria-labelledby="planTitle">
           <div class="drive-copy">
-            <p class="eyebrow">Free, 45 minutes, no pressure</p>
-            <h2 id="driveTitle" class="big">Book a<br />test drive</h2>
-            <p>Pick a car and a time. A Tulpor specialist meets you at the showroom with the car warmed up, or brings it to your door anywhere in Tashkent.</p>
-            <ul class="perks">
-              <li><b>45 min</b><span>on city roads and the ring road</span></li>
-              <li><b>At your door</b><span>free inside Tashkent</span></li>
-              <li><b>No deposit</b><span>bring your driving licence</span></li>
-            </ul>
+            <p class="eyebrow">Work it out before you call</p>
+            <h2 id="planTitle" class="big">Make it yours</h2>
           </div>
-          <form class="drive-form glass" id="driveForm" novalidate>
-            <label>Car<select id="fCar" name="car" required></select></label>
-            <div class="two">
-              <label>Your name<input name="name" autocomplete="name" required placeholder="Aziz Karimov" /></label>
-              <label>Phone<input name="phone" type="tel" autocomplete="tel" required placeholder="+998 90 123 45 67" /></label>
-            </div>
-            <label>Day<input name="day" type="date" id="fDay" required /></label>
-            <fieldset class="slots"><legend>Time</legend><div id="slots"></div></fieldset>
-            <button class="cta big-cta" type="submit">Request my test drive</button>
-            <p class="form-note" id="formNote" role="status">Demo only: nothing is sent anywhere.</p>
+          <form class="drive-form glass plan" id="planForm" novalidate>
+            <label>Car<select id="fCar" name="car"></select></label>
+            <p class="pay"><span>About</span><b id="pPay" aria-live="off">$0</b><span>a month</span></p>
+            <label class="rng" for="pDown"><span>First payment <output id="pDownV" for="pDown"></output></span><input type="range" id="pDown" min="10" max="80" step="5" value="30" /></label>
+            <label class="rng" for="pRate"><span>Bank rate <output id="pRateV" for="pRate"></output></span><input type="range" id="pRate" min="0" max="35" step="1" value="20" /></label>
+            <fieldset class="slots" id="pMonths"><legend>Months</legend><div><label class="slot"><input type="radio" name="months" value="12" /><span>12</span></label><label class="slot"><input type="radio" name="months" value="24" /><span>24</span></label><label class="slot"><input type="radio" name="months" value="36" checked /><span>36</span></label><label class="slot"><input type="radio" name="months" value="48" /><span>48</span></label><label class="slot"><input type="radio" name="months" value="60" /><span>60</span></label></div></fieldset>
+            <dl class="sums"><div><dt>Price from</dt><dd id="pPrice"></dd></div><div><dt>Bank lends</dt><dd id="pLoan"></dd></div><div><dt>Interest</dt><dd id="pInterest"></dd></div><div><dt>Total</dt><dd id="pTotal"></dd></div></dl>
+            <div class="plan-go"><button class="cta big-cta" type="button" id="pShare">Share this plan</button><a class="cta big-cta ghost" href="tel:+998712000000">Call us</a></div>
+            <p class="form-note" id="formNote" role="status">An estimate, not an offer. The rate is an example: ask your bank for yours.</p>
           </form>
+          <div class="drive-form glass versus">
+            <label>Compare with<select id="fRival"></select></label>
+            <div class="vs-cars" id="vsCars"></div>
+            <ul class="vs-rows" id="vsRows"></ul>
+          </div>
         </section>
       </main>
 

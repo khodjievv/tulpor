@@ -1,7 +1,7 @@
 // Opens and closes a car's doors, hood (kapot) and trunk (bagaj).
 // model-viewer has no public API for moving parts, so we reach its three.js scene and put each
 // part on a hinge we work out from the part's own bounding box.
-import { Box3, Vector3, Object3D, Quaternion } from 'three';
+import { Box3, DoubleSide, FrontSide, Vector3, Object3D, Quaternion } from 'three';
 
 const lerpN = (a, b, t) => a + (b - a) * t;
 const sceneOf = (mv) => {
@@ -18,7 +18,8 @@ const DOOR2 = /(?:^|[^a-z])(?:door|doorpanel|doorglass)_(l|r)(?:[^a-z]|$)/i; // 
 const HOOD = /(hood|bonnet|kapot)/i;
 const TRUNK = /(tailgate|trunk|(?:^|[^a-z])boot(?:[^a-z]|$)|liftgate|bagaj)/i;
 
-function keyOf(name) {
+export function keyOf(name) {
+  if (/(trunk|boot|hood|bonnet|engine)_?(bay|floor|carpet)|^trunk\d+_b$/i.test(name)) return null; // what is under a lid stays in the car
   if (/^(trigger|target)_/i.test(name)) return null; // empty helper nodes in game rips
   const d7 = name.match(/^(left|right)[ _]door[ _]pivot/i); if (d7) return 'F' + (d7[1][0].toLowerCase() === 'l' ? 'L' : 'R'); const d6 = name.match(/^Door([LR])[A-Z]/); if (d6) return 'F' + d6[1]; const d5 = name.match(DOOR5);
   if (d5) return (d5[1].toLowerCase() === 'front' ? 'F' : 'R') + (d5[2].toLowerCase() === 'left' ? 'L' : 'R');
@@ -46,7 +47,7 @@ export function setupParts(mv, opts = {}) {
   const groups = {};
   root.traverse((o) => {
     if (o === root) return;
-    const k = keyOf(o.name || '');
+    const k = opts.also?.[o.name] || keyOf(o.name || '');
     if (!k) return;
     for (let p = o.parent; p && p !== root; p = p.parent) if (keyOf(p.name || '') === k) return;
     (groups[k] ||= []).push(o);
@@ -120,7 +121,7 @@ export function setupParts(mv, opts = {}) {
   // which way across the car is its right-hand side
   const rightSign = (L === 'x' ? front : -front) * (opts.sideTrunk === 'right' ? -1 : 1); // 'right': a Defender's gate hinges on the right, seen from behind
 
-  const parts = {};
+  const parts = {}, lids = new Map();
   for (const [k, objs] of Object.entries(groups)) {
     const b = boxOf(objs);
     const m = mid(b);
@@ -173,7 +174,15 @@ export function setupParts(mv, opts = {}) {
     if (k === 'hood') { anchor.y = b.max.y; normal.y = 1; }
     else if (k === 'trunk') { anchor[L] = front > 0 ? b.min[L] : b.max[L]; anchor.y = lerpN(b.min.y, b.max.y, 0.62); normal[L] = -front; }
     else { const out = Math.sign(m[W] - center[W]) || 1; anchor[W] = out > 0 ? b.max[W] : b.min[W]; anchor.y = lerpN(b.min.y, b.max.y, 0.6); normal[W] = out; }
-    parts[k] = { pivot, axis: localAxis, max: (sign * max * Math.PI) / 180, value: 0, anchor, normal };
+    // a lid is seen from below when it is open: some models have nothing there, and the lid looked like loose pieces
+    if (k === 'hood' || k === 'trunk') for (const top of objs) top.traverse((o) => {
+      const m0 = o.material;
+      if (!o.isMesh || Array.isArray(m0) || m0.side !== FrontSide || m0.transparent) return;
+      const m1 = lids.get(m0) || m0.clone();
+      m1.side = DoubleSide; lids.set(m0, m1); o.material = m1;
+    });
+    const under = new Vector3(m.x, b.max.y, m.z), wide = (b.max[W] - b.min[W]) / 2;
+    parts[k] = { under, wide, pivot, axis: localAxis, max: (sign * max * Math.PI) / 180, value: 0, anchor, normal };
   }
 
   const render = () => { root.updateMatrixWorld(true); scene.queueRender?.(); };
@@ -211,6 +220,7 @@ export function setupParts(mv, opts = {}) {
         if (!p) continue;
         p.value = t;
         p.pivot.quaternion.setFromAxisAngle(p.axis, p.max * t);
+        if (key === 'hood' || key === 'trunk') opts.onLid?.(key, t, root.localToWorld(p.under.clone()), p.wide * root.getWorldScale(new Vector3()).x);
       }
       render();
     },

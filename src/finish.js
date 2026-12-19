@@ -31,7 +31,7 @@ export function findPaint(root) {
   const seen = new Map();
   root.traverse((o) => {
     const m = o.material;
-    if (!o.isMesh || !m) return;
+    if (!o.isMesh || !m || /leather/i.test(m.name)) return; // (the B7's seats are lacquered in the file)
     if (!m.userData.paint && (!(m.clearcoat > 0) || m.clearcoatRoughness > 0.01)) return;
     const n = o.geometry.index?.count || o.geometry.attributes.position.count;
     if (!seen.has(m) || seen.get(m).n < n) seen.set(m, { n, o });

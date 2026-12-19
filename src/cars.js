@@ -61,6 +61,7 @@ export const cars = [
     glb: '/models/maybach.glb',
     finish: 'lacquer', // see finish.js
     tint: /^gls_(sunroof|doorglass_R[LR])/, // its rear glass came as a mirror
+    cabinLight: 1, // dark cabin: the camera opens up more inside
     front: 1,
     side: -1,
     about: 'The most luxurious SUV Mercedes builds. Two-tone paint, a chrome Maybach grille and rear seats that recline like first class.',
@@ -159,6 +160,7 @@ export const cars = [
     price: 141300,
     glb: '/models/xb7.glb',
     finish: 'metallic', // see finish.js
+    cabinLight: 0.6, // dark cabin: the camera opens up more inside
     front: 1,
     side: -1,
     about: 'Alpina takes the BMW X7 and makes it faster, softer and more special: a hand-tuned V8, 23-inch wheels and a cabin finished in Buchloe.',
@@ -303,6 +305,7 @@ export const cars = [
     glb: '/models/roma.glb',
     seat: -0.1, // long bonnet: the seats sit further back (part of the car's length)
     finish: 'liquid', // see finish.js
+    cabinLight: 0.7, // dark cabin: the camera opens up more inside
     front: 1,
     side: -1,
     about: 'La Nuova Dolce Vita. A slim front-engined coupe that looks back to the Ferrari grand tourers of the 1960s.',
@@ -387,6 +390,7 @@ export const cars = [
   },
   {
     id: 'm4',
+    also: { Cylinder001_b: 'trunk', Cylinder001_b_1: 'trunk', Cylinder001_b_2: 'trunk' }, // the badge on the trunk lid
     page: '#1b567d', // the showroom turns this colour (no page colour = white)
     make: 'BMW',
     model: 'M4 Competition',
@@ -434,6 +438,198 @@ export const cars = [
     ],
     specs: ic(5, ['3.0 L I6', 'turbo mild hybrid'], 395, '@ 5,500 rpm', 'AWD', 'low range gearbox', '8-speed', 'automatic', 6.6, 191),
   },
+  {
+    id: 'cullinan',
+    page: '#a3151b', // the showroom turns this colour (no page colour = white)
+    make: 'Rolls-Royce',
+    model: 'Cullinan',
+    year: 2018,
+    mark: 'Cullinan',
+    body: 'SUV',
+    price: 325000,
+    glb: '/models/cullinan.glb',
+    finish: 'lacquer', // see finish.js
+    front: 1,
+    side: -1,
+    about: "The first Rolls-Royce SUV, named after the largest diamond ever found. A V12, four-wheel drive and a ride that stays calm on any road.",
+    story: [
+      ['563 hp twin-turbo V12', 'A 6.75-litre V12 with 850 Nm that pulls from just above idle. It stays almost silent on the way.', '8-speed automatic'],
+      ['Architecture of Luxury', 'An aluminium space frame made only for Rolls-Royce, with a tall Pantheon grille and the Spirit of Ecstasy on top.', 'Aluminium space frame'],
+      ['Everywhere button', 'One press sets the car up for mud, gravel, wet grass or snow, with up to 540 mm of wading depth.', 'All-wheel steering'],
+      ['Doors that welcome you', 'Rear doors hinged at the back on the real car, heated armrests and deep lambswool mats.', 'Lambswool mats'],
+      ['Glass and wood', 'Digital dials, a central touch screen and hand-matched open-pore wood across the dashboard.', 'Head-up display'],
+    ],
+    specs: ic(5, ['6.75 L V12', 'twin-turbo'], 563, '@ 5,000 rpm', 'AWD', 'all-wheel steering', '8-speed', 'automatic', 5.2, 250),
+  },
+  {
+    id: 'bentayga',
+    page: '#7d1016', // the showroom turns this colour (no page colour = white)
+    make: 'Bentley',
+    model: 'Bentayga V8',
+    year: 2018,
+    mark: 'Bentayga',
+    body: 'SUV',
+    price: 177000,
+    glb: '/models/bentayga.glb',
+    finish: 'candy', // see finish.js
+    cabinLight: 0.7, // dark leather: the camera opens up more inside
+    front: 1,
+    side: -1,
+    about: "Bentley’s first SUV: the pace of a sports car, a cabin built by hand in Crewe and real skill away from the road.",
+    story: [
+      ['542 hp twin-turbo V8', 'A 4.0-litre V8 with 770 Nm, 0 to 100 km/h in 4.5 seconds. Half of the cylinders rest when you cruise.', '8-speed automatic'],
+      ['Matrix grille', 'Four round lamps, a wide mesh grille and the sharp line over the rear wheels that every Bentley wears.', 'LED headlights'],
+      ['Bentley Dynamic Ride', 'A 48-volt system holds the body flat in corners and lets the wheels move freely on rough ground.', 'Electronic anti-roll'],
+      ['Made in Crewe', 'Leather, real wood veneer and knurled metal, put together by hand over more than a hundred hours.', 'Hand-finished veneer'],
+      ['8-inch touch screen', 'Navigation, a 60 GB drive and a small clock in the middle of the dashboard.', 'Apple CarPlay'],
+    ],
+    specs: ic(5, ['4.0 L V8', 'twin-turbo'], 542, '@ 6,000 rpm', 'AWD', 'up to 8 drive modes', '8-speed', 'automatic', 4.5, 290, 'top speed'),
+  },
+  {
+    id: 'contgt18',
+    page: '#16307e', // the showroom turns this colour (no page colour = white)
+    make: 'Bentley',
+    model: 'Continental GT',
+    year: 2018,
+    mark: 'GT W12',
+    body: 'Coupe',
+    price: 214600,
+    glb: '/models/contgt18.glb',
+    finish: 'metallic', // see finish.js
+    seat: -0.03, // long bonnet: the seats sit further back (part of the car's length)
+    cabinLight: 0.7, // dark leather: the camera opens up more inside
+    front: 1,
+    side: -1,
+    about: "The third-generation Continental GT: lower, lighter and powered by a hand-built W12 that takes it past 330 km/h.",
+    story: [
+      ['626 hp W12', 'A 6.0-litre W12 with two turbochargers and 900 Nm. 0 to 100 km/h takes 3.7 seconds.', '8-speed dual-clutch'],
+      ['Cut like crystal', 'The round lamps are shaped like cut-crystal glasses and the sides are pressed from one sheet of hot aluminium.', 'Superformed aluminium'],
+      ['48-volt ride', 'Electronic anti-roll bars and three-chamber air springs: soft in town, firm on a mountain road.', 'Bentley Dynamic Ride'],
+      ['Grand touring cabin', 'Real wood on the dashboard and doors, 20-way front seats and two small seats behind.', '2+2 seats'],
+      ['Rotating display', 'The centre of the dashboard turns over: a 12.3-inch screen, three classic dials or plain wood.', '12.3-inch screen'],
+    ],
+    specs: ic(4, ['6.0 L W12', 'twin-turbo'], 626, '@ 6,000 rpm', 'AWD', 'active all-wheel drive', '8-speed', 'dual-clutch', 3.7, 333, 'top speed'),
+  },
+  {
+    id: 'g550',
+    page: '#3a1130', // the showroom turns this colour (no page colour = white)
+    make: 'Mercedes-Benz',
+    model: 'G 550',
+    year: 2013,
+    mark: 'G 550',
+    body: 'SUV',
+    price: 113000,
+    glb: '/models/g550.glb',
+    finish: 'pearl', // see finish.js
+    sideTrunk: true,
+    cabinLight: 0.7, // dark leather: the camera opens up more inside
+    front: 1,
+    side: -1,
+    about: 'The classic G before the 2018 redesign. Square, honest and almost unchanged in shape for three decades.',
+    story: [
+      ['5.5-litre V8', 'A smooth naturally aspirated V8 with 382 hp and plenty of torque low down, matched to a 7-speed automatic.', '7G-TRONIC PLUS'],
+      ['The original shape', 'Flat panels, round headlights and the famous click of the door locks. A design that never needed to change.', 'Round bi-xenon headlights'],
+      ['Off-road hardware', 'A ladder frame, rigid axles and three locking differentials. It climbs where most SUVs turn back.', '3 differential locks'],
+      ['Designo cabin', 'Designo leather, heated seats and burr-walnut trim for a classic, warm feel inside.', 'designo interior'],
+      ['COMAND system', 'Navigation, Harman Kardon sound and a rear-view camera in a simple, easy-to-use layout.', 'Harman Kardon sound'],
+    ],
+    specs: ic(5, ['5.5 L V8', 'naturally aspirated'], 382, '@ 6,000 rpm', '4MATIC', '3 differential locks', '7-speed', '7G-TRONIC PLUS', 6.1, 210),
+  },
+  {
+    id: 'x7m60i',
+    page: '#4b464d', // the showroom turns this colour (no page colour = white)
+    make: 'BMW',
+    model: 'X7 M60i',
+    year: 2022,
+    mark: 'X7 M60i',
+    body: 'SUV',
+    price: 103100,
+    glb: '/models/x7m60i.glb',
+    finish: 'satin', // see finish.js
+    front: 1,
+    side: -1,
+    about: "The renewed X7 with split headlights and a 523 hp V8: three rows of seats that reach 100 km/h in 4.7 seconds.",
+    story: [
+      ['523 hp twin-turbo V8', 'A 4.4-litre V8 with 750 Nm and a small electric motor that fills in while the turbos wake up.', '48-volt mild hybrid'],
+      ['Split headlights', 'Slim daytime lights on top, the main beams hidden below, and a kidney grille that lights up at night.', 'Iconic Glow grille'],
+      ['M suspension', 'Air springs, active anti-roll bars and a steered rear axle make a 5.2-metre car feel smaller.', 'Rear-wheel steering'],
+      ['Room for the family', 'Three rows, leather seats and a glass roof over the whole cabin.', '3 rows of seats'],
+      ['Curved display', 'A 12.3-inch cluster and a 14.9-inch touch screen under one bent sheet of glass.', 'BMW iDrive 8'],
+    ],
+    specs: ic(7, ['4.4 L V8', 'twin-turbo hybrid'], 523, '@ 5,500 rpm', 'xDrive', 'all-wheel drive', '8-speed', 'Steptronic', 4.7, 250),
+  },
+  {
+    id: 'x7',
+    also: { Fari0111_b: 'trunk' }, // two small lamps that sit on the tailgate
+    page: '#d9dcdf', // the showroom turns this colour (no page colour = white)
+    make: 'BMW',
+    model: 'X7 xDrive50i',
+    year: 2019,
+    mark: 'X7',
+    body: 'SUV',
+    price: 92600,
+    glb: '/models/x7.glb',
+    finish: 'pearl', // see finish.js
+    front: 1,
+    side: -1,
+    about: "The biggest BMW SUV, in the shape it had from launch: tall kidneys, slim lamps and three rows of proper seats.",
+    story: [
+      ['456 hp twin-turbo V8', 'A 4.4-litre V8 with 650 Nm takes the biggest BMW to 100 km/h in 5.4 seconds, smooth and quiet.', '8-speed Steptronic'],
+      ['Presence', 'A one-piece kidney grille, 22-inch wheels and a long flat roof. There is no mistaking it in the mirror.', 'BMW Laserlight'],
+      ['Air suspension', 'It levels itself with a full load, drops for easy loading and rises by 40 mm on bad roads.', '2-axle air springs'],
+      ['Three rows', 'Electric seats in every row, five climate zones and a three-part glass roof.', 'Sky Lounge roof'],
+      ['Live Cockpit', 'Two 12.3-inch screens, gesture control and a voice assistant that answers to “Hey BMW”.', 'Harman Kardon sound'],
+    ],
+    specs: ic(7, ['4.4 L V8', 'twin-turbo'], 456, '@ 5,250 rpm', 'xDrive', 'all-wheel drive', '8-speed', 'Steptronic', 5.4, 250),
+  },
+  {
+    id: 'x5',
+    page: '#14183f', // the showroom turns this colour (no page colour = white)
+    make: 'BMW',
+    model: 'X5 xDrive30d',
+    year: 2019,
+    mark: 'X5 xDrive',
+    body: 'SUV',
+    price: 70000,
+    glb: '/models/x5.glb',
+    finish: 'candy', // see finish.js
+    front: 1,
+    side: -1,
+    about: 'The fourth-generation X5: sharper, roomier and quicker, with a frugal six-cylinder diesel that suits long trips.',
+    story: [
+      ['Straight-six diesel', 'A 3.0-litre inline-six with 265 hp and 620 Nm. Strong in the mid-range and around 7 litres per 100 km.', '8-speed Steptronic'],
+      ['Bigger kidney grille', 'One-piece kidney grille, slim laser headlights and sharp L-shaped taillights give the X5 a confident face.', 'BMW Laserlight'],
+      ['Driving Assistant', 'Lane keeping, active cruise control and evasion aid help on long motorway drives.', 'Driving Assistant Professional'],
+      ['Panorama Sky Lounge', 'A glass roof with 15,000 lit patterns, Vernasca leather and a crystal gear selector.', 'Sky Lounge roof'],
+      ['Live Cockpit', 'Two 12.3-inch screens, gesture control and a voice assistant that answers to "Hey BMW".', 'Harman Kardon sound'],
+    ],
+    specs: ic(5, ['3.0 L I6', 'diesel'], 265, '@ 4,000 rpm', 'xDrive', 'all-wheel drive', '8-speed', 'Steptronic', 6.5, 230),
+  },
+  {
+    id: 'rrsport',
+    page: '#5b5f63', // the showroom turns this colour (no page colour = white)
+    make: 'Range Rover',
+    model: 'Sport',
+    year: 2023,
+    mark: 'RR Sport',
+    body: 'SUV',
+    price: 83800,
+    glb: '/models/rrsport.glb',
+    finish: 'liquid', // see finish.js
+    seat: -0.03, // eyes a little further from the wheel
+    cabinLight: 0.4, // black cabin under a full roof: the camera opens up more inside
+    front: 1,
+    side: -1,
+    about: 'The sportiest Range Rover. Reductive design, a flush glass roof line and real off-road skill under a calm, quiet cabin.',
+    story: [
+      ['Twin-turbo V8', 'The P530 uses a 4.4-litre twin-turbo V8 with 530 hp. Launch control takes it from 0 to 100 km/h in 4.5 seconds.', '8-speed automatic'],
+      ['Reductive design', 'Flush door handles, hidden lights and one clean line from nose to tail. Nothing on the body that does not need to be there.', 'Digital LED headlights'],
+      ['Dynamic Air Suspension', 'Twin-valve dampers and 48-volt active anti-roll bars keep it flat in corners and soft on broken roads.', 'Terrain Response 2'],
+      ['Calm cabin', 'Semi-aniline leather or Ultrafabrics, heated and cooled seats with massage and active noise cancelling in the headrests.', 'Cabin air purification'],
+      ['Pivi Pro', 'A 13.1-inch floating curved screen, wireless Apple CarPlay and Android Auto, and Meridian 3D sound.', 'Meridian 3D Surround'],
+    ],
+    specs: ic(5, ['4.4 L V8', 'twin-turbo'], 530, '@ 5,500 rpm', 'AWD', 'Terrain Response 2', '8-speed', 'automatic', 4.5, 250),
+  },
 ];
 
 // the brand sections of the collection, in order; a car belongs to the first brand its make starts with
@@ -441,10 +637,10 @@ export const BRANDS = [
   { name: 'Mercedes-Benz', logo: 'mercedes', test: /^Mercedes/, line: 'AMG, Maybach and the big SUVs' },
   { name: 'Ferrari', logo: 'ferrari', test: /^Ferrari/, line: 'V8s, V12s and hybrids from Maranello' },
   { name: 'Rolls-Royce', logo: 'rollsroyce', test: /^Rolls/, line: 'Built by hand at Goodwood' },
-  { name: 'BMW', logo: 'bmw', test: /^BMW/, line: 'M and Alpina' },
+  { name: 'BMW', logo: 'bmw', test: /^BMW/, line: 'M, Alpina and the X family' },
   { name: 'Lamborghini', logo: 'lamborghini', test: /^Lamborghini/, line: 'From Sant\u2019Agata Bolognese' },
-  { name: 'Bentley', logo: 'bentley', test: /^Bentley/, line: 'Grand tourers from Crewe' },
+  { name: 'Bentley', logo: 'bentley', test: /^Bentley/, line: 'Grand tourers and an SUV from Crewe' },
   { name: 'Aston Martin', logo: 'astonmartin', test: /^Aston/, line: 'British grand touring' },
   { name: 'Porsche', logo: 'porsche', test: /^Porsche/, line: 'Sports cars from Stuttgart' },
-  { name: 'Land Rover', logo: 'landrover', test: /^Land Rover/, line: 'Made for any road, and no road' },
+  { name: 'Land Rover', logo: 'landrover', test: /^(Land|Range) Rover/, line: 'Made for any road, and no road' },
 ];

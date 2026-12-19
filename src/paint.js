@@ -76,12 +76,13 @@ void main(){
 }`;
 
 const POUR = 2100; // ms
+const handheld = matchMedia('(max-width: 860px), (pointer: coarse)').matches;
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 
 export function makePaint(canvas) {
   const gl = canvas.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'high-performance' });
-  if (!gl) { canvas.remove(); return { pour() {} }; } // the plain colour fade still runs
-  let u, tex, raf = 0, t0 = 0, held = null;
+  if (!gl) { canvas.remove(); return { pour: () => Promise.resolve() }; } // the plain colour fade still runs
+  let u, tex, raf = 0, t0 = 0, held = null, far = [];
   const now = { paint: [1, 1, 1], plain: 1, from: [0, 0], reach: 1, seed: 1, t: 1 };
 
   function setup() {
@@ -105,7 +106,7 @@ export function makePaint(canvas) {
     const r = canvas.getBoundingClientRect();
     if (!r.width || !r.height) return;
     const k = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(2.6e6 / (r.width * r.height))); // keep big screens light
-    const q = now.t < 1 ? 0.72 : 1; // a moving wave needs fewer pixels than the still picture after it
+    const q = now.t < 1 ? (handheld ? 0.5 : 0.72) : 1; // a moving wave needs fewer pixels than the still picture after it
     const w = Math.round(r.width * k * q), h = Math.round(r.height * k * q);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   }
@@ -121,8 +122,11 @@ export function makePaint(canvas) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   function tick(time) {
-    t0 ||= time;
-    now.t = held ?? Math.min(1, (time - t0) / POUR);
+    // counted in frames that were really drawn: when the phone is busy the wave waits instead of skipping ahead
+    const dt = t0 ? Math.min(time - t0, 40) : 16;
+    t0 = time;
+    now.t = held ?? Math.min(1, now.t + dt / (handheld ? 1700 : POUR));
+    if (now.t > 0.82) { far.forEach((ok) => ok()); far = []; }
     fit(); draw();
     raf = now.t < 1 && held === null ? requestAnimationFrame(tick) : 0;
   }
@@ -144,6 +148,7 @@ export function makePaint(canvas) {
       now.seed = 1 + Math.random() * 40;
       now.t = 0; t0 = 0;
       cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
+      return new Promise((ok) => { far.push(ok); setTimeout(ok, 4000); }); // when the wave has nearly covered the screen
     },
     hold(t) { held = t; t0 = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); }, // stop at one moment, to check it
   };

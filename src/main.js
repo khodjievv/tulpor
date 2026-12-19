@@ -1,4 +1,5 @@
 import { makePaint } from './paint.js';
+import { makePlan } from './plan.js';
 import '@google/model-viewer';
 import { cars, BRANDS, TABS } from './cars.js';
 import details from './details.json'; // where each car's numbered points go (made by tools/points.html)
@@ -10,8 +11,9 @@ import { lightsOn, lightsOff, tintGlass } from './engine.js';
 import { touchUp } from './touch-up.js';
 import { inner } from './night.js';
 import { letters, rush } from './lettering.js';
+import { joinMeshes } from './batch.js';
 import { fetchCar, warmCars } from './warm.js';
-import { studioLight, fetchShade, addShade, dressCar, carShapes, sharpen, easeMotion } from './studio.js';
+import { studioLight, fetchShade, addShade, dressCar, carShapes, sharpen, easeMotion, lidLamp, lampsOff } from './studio.js';
 sharpen();
 
 const $ = (s) => document.querySelector(s);
@@ -40,15 +42,18 @@ const svg = (name) => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidd
 const money = (n) => '$' + n.toLocaleString('en-US');
 const pad = (n) => String(n).padStart(2, '0');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const poster = (c) => `/posters/${c.id}.webp?v=3`;
+const poster = (c) => `/posters/${c.id}.webp?v=5`;
 const glbOf = (c) => `${c.glb}?v=${__MODELS__[c.id] || 0}`; // the number changes with the file, so browsers can keep it for good
 
+const small = matchMedia('(max-width: 860px)').matches; // phones
+const light = small || (navigator.deviceMemory || 8) < 4;
 let carIndex = 0;
 let car = cars[0];
 let tabIndex = 0;
 let box = null; // model size, worked out after it loads
 let firstLoad = true;
 let busy = false;
+let toTop = false; // a car picked further down the page: the page is on its way up
 let parts = null; // doors, hood and trunk of the current car (when the model has them as separate pieces)
 
 /* ---------- mouse lock: while the camera or the car is animating, dragging and zooming are off ---------- */
@@ -108,8 +113,10 @@ function renderCar() {
     </article>`;
   }).join('');
 
-  $('#fCar').value = car.id;
+  planFor(car);
 }
+
+const planFor = makePlan(cars, { picture: poster, show: (id) => showCar(cars.findIndex((c) => c.id === id), { scroll: true }) });
 
 $('#tabs').innerHTML = TABS.map((t, i) =>
   `<button class="tab" type="button" role="tab" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-tab="${i}">${t.name}</button>`).join('');
@@ -117,6 +124,13 @@ $('#tabs').innerHTML = TABS.map((t, i) =>
 /* ---------- camera for a tab ---------- */
 const sideTurn = () => (box?.axis === 'x' ? 0 : 90) + (car.side < 0 ? 180 : 0);
 const orbit = (v) => `${sideTurn() + v.turn * car.front}deg ${v.tilt}deg ${Math.round(v.zoom * 100)}%`;
+
+// phones show the car small, so it must stand in the same place every time: tall or low, the wheels are on one line
+function restTarget() {
+  if (!box || !small) return 'auto auto auto';
+  const { size, center } = box;
+  return `auto ${(center.y - size.y / 2 + Math.max(size.x, size.z) * 0.175).toFixed(4)}m auto`;
+}
 
 function setTab(i) {
   tabIndex = i;
@@ -136,18 +150,18 @@ function setTab(i) {
   $('#extra').textContent = extra;
   document.querySelectorAll('.side > *').forEach((el) => { el.style.animation = 'none'; el.offsetWidth; el.style.animation = ''; });
   mv.cameraOrbit = orbit(TABS[i].view);
-  mv.cameraTarget = 'auto auto auto';
+  mv.cameraTarget = restTarget();
 }
 
 /* ---------- the showroom takes the colour of the car ---------- */
 const paint = makePaint($('#paint'));
-let colourTimer;
+let colourTimer, poured = Promise.resolve(), pending = null;
 const pageColour = () => car.page || '#eceef1';
 function colourPage(source) {
   const b = document.body, hex = car.page;
   const [r, g, bl] = hex ? [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) : [255, 255, 255];
   const light = r * 0.299 + g * 0.587 + bl * 0.114 > 150;
-  paint.pour(hex, source);
+  poured = paint.pour(hex, source);
   b.classList.add('fading', 'pouring');
   clearTimeout(colourTimer);
   colourTimer = setTimeout(() => b.classList.remove('fading', 'pouring'), 1700);
@@ -162,11 +176,14 @@ document.addEventListener('fullscreenchange', () => (document.fullscreenElement?
 /* ---------- switching cars: old one slides out, new one slides in ---------- */
 function showCar(i, { scroll = false, from = null } = {}) {
   i = (i + cars.length) % cars.length;
-  if (busy || (i === carIndex && !firstLoad)) { if (scroll) scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  if (busy) pending = i === carIndex ? null : { i, from }; // pressed while another car is still loading: it comes next
+  if (busy || (i === carIndex && !firstLoad)) { if (scroll) scrollTo({ top: 0, behavior: small ? 'instant' : 'smooth' }); return; }
   busy = true;
   carIndex = i;
   car = cars[i];
-  if (scroll) scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+  toTop = scroll;
+  // phones go straight up: the long ride past every card was slow and the colour had already finished pouring
+  if (scroll) scrollTo({ top: 0, behavior: small ? 'instant' : reduceMotion ? 'auto' : 'smooth' });
   viewer.classList.remove('in');
   viewer.classList.add('out');
   $('#carLoading').classList.add('on');
@@ -175,8 +192,15 @@ function showCar(i, { scroll = false, from = null } = {}) {
   setEngine(false, true);
   if (!firstLoad) colourPage(from);
   if (!car.still) fetchShade(car.id);
-  if (!firstLoad) fetchCar(mv, glbOf(car)); // don't wait for the old car to slide out
-  setTimeout(() => { mv.poster = poster(car); mv.src = glbOf(car); }, reduceMotion || firstLoad ? 0 : 420);
+  const url = glbOf(car), mine = car;
+  if (small && !firstLoad) { // a phone cannot unpack a car and pour paint at once: download now, unpack when the wave is nearly done
+    fetch(url).then((r) => r.arrayBuffer()).catch(() => {});
+    poured.then(() => { if (car === mine) mv.src = url; });
+    return;
+  }
+  if (!firstLoad) fetchCar(mv, url); // don't wait for the old car to slide out
+  if (firstLoad) mv.poster = poster(car); // later cars have none: it showed the car smaller for a moment
+  setTimeout(() => { mv.src = url; }, reduceMotion || firstLoad ? 0 : 420);
 }
 
 /* ---------- cinematic camera: from the driver's seat out to the full car, one full turn ---------- */
@@ -243,7 +267,7 @@ function stopTour() {
 
 // where the camera ends up: the current tab's view, read back from model-viewer in metres
 function endPose() {
-  mv.cameraTarget = 'auto auto auto';
+  mv.cameraTarget = restTarget();
   mv.cameraOrbit = orbit(TABS[tabIndex].view);
   mv.fieldOfView = `${FOV}deg`;
   mv.jumpCameraToGoal();
@@ -322,42 +346,54 @@ mv.addEventListener('load', () => {
   box = { size, center, axis: size.x > size.z ? 'x' : 'z' };
   easeMotion(mv);
   studioLight(mv, box.axis);
+  let shaded = null;
+  lampsOff();
   const shapes = car.still ? null : carShapes(mv); // before the doors are regrouped
   // a 'still' car is shown exactly as its author made it: nothing opens and nothing is changed
   if (car.still) parts = null;
-  else try { parts = setupParts(mv, { coach: !!car?.coach, coachFront: !!car?.coachFront, sideTrunk: car?.sideTrunk }); } catch (err) { parts = null; console.warn('parts', err); }
+  else try { parts = setupParts(mv, { coach: !!car?.coach, coachFront: !!car?.coachFront, sideTrunk: car?.sideTrunk, also: car?.also, onLid: lidLamp }); } catch (err) { parts = null; console.warn('parts', err); }
   const paints = car.finish ? applyFinish(mv, car.finish, car.colour) : [];
   if (car?.tint) tintGlass(mv, car.tint);
   if (shapes) {
     const mine = car;
     touchUp(mv, car.id, nose(), leftOf(nose()));
     dressCar(mv, { flakes: FINISHES[car.finish]?.flakes, paints, unit: Math.max(size.x, size.z) / 5 });
-    addShade(mv, car.id, shapes, () => car === mine);
+    shaded = addShade(mv, car.id, shapes, () => car === mine);
   }
   syncPartButtons();
   buildDots();
   buildPoints();
   engineBtn.hidden = !!car.still;
   document.body.classList.toggle('no-ride', !!car.still);
-  if (!car.still) setTimeout(() => addPlates(mv, parts, car.id).catch((err) => console.warn('plates', err)), 60);
+  if (!car.still) {
+    const mine = car, shown = inner(mv, 'scene').model;
+    const here = () => car === mine && inner(mv, 'scene').model === shown;
+    setTimeout(async () => {
+      await addPlates(mv, parts, mine.id).catch((err) => console.warn('plates', err));
+      await shaded;
+      if (here() && !/nojoin/.test(location.search)) joinMeshes(mv, mine.id, here, calm).catch((err) => console.warn('join', err));
+    }, 60);
+  }
   cancelAnimationFrame(film); film = 0;
   ride = null;
   rideP = 0;
   unlock('ride');
   mv.exposure = 1.1;
-  rideDone = scrollY > 40; // a new car loaded further down the page waits outside until you are back at the top
+  if (scrollY - rideTop() < rideSpan() + 4) scrollTo({ top: 0, behavior: 'instant' }); // still in the showroom: every car starts from the top
+  fitShowroom();
+  if (toTop && scrollY > 2) scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' }); // the line above may have stopped it
   document.body.classList.remove('riding', 'in-car');
   stopTour();
   if (inside) exitInside(false);
   normalLimits();
   const wasFirst = firstLoad;
-  if (!reduceMotion && !wasFirst) {
+  if (!reduceMotion && !wasFirst && !small) {
     // a new car arrives at a three-quarter angle and swings round to the side view
     mv.cameraOrbit = orbit({ turn: 25, tilt: 80, zoom: 0.9 });
     mv.jumpCameraToGoal();
   }
   setTab(tabIndex);
-  if (reduceMotion) mv.jumpCameraToGoal();
+  if (reduceMotion || small) mv.jumpCameraToGoal(); // a phone gets the car in its place at once, with no slow zoom
   viewer.classList.remove('out');
   if (!firstLoad) rush();
   requestAnimationFrame(() => viewer.classList.add('in'));
@@ -370,19 +406,23 @@ mv.addEventListener('load', () => {
     endIntro();
   }
   requestAnimationFrame(onScroll);
-  setTimeout(warmNext, 900);
+  setTimeout(warmNext, small ? 2500 : 900);
+  if (pending) { const p = pending; pending = null; if (p.i !== carIndex) setTimeout(() => showCar(p.i, { from: p.from }), 350); }
 });
 
 /* ---------- get the other cars ready while this one is on show ---------- */
 const net = navigator.connection;
-const small = matchMedia('(max-width: 860px)').matches || (navigator.deviceMemory || 8) < 4;
-mv.constructor.modelCacheSize = small ? 3 : 6;
+mv.constructor.modelCacheSize = light ? 3 : 6;
+// small jobs on the car on show wait for a moment when nobody is turning it and its film is not playing
+let scrolled = 0;
+addEventListener('scroll', () => { scrolled = performance.now(); }, { passive: true });
+const calm = async () => { while (busy || locks.size || film || drag || performance.now() - scrolled < 400 || document.hidden) await new Promise((ok) => setTimeout(ok, 120)); };
 const quiet = async () => { while (busy || locks.size || rideP > 0.02 || document.hidden) await new Promise((ok) => setTimeout(ok, 250)); };
 function warmNext() {
   if (net?.saveData || /2g/.test(net?.effectiveType || '')) return;
   const n = cars.length;
   // the next car first, then the one before, then further out (phones only keep the neighbours)
-  const order = [1, -1, 2, 3].slice(0, small ? 1 : 4).map((d) => cars[(carIndex + d + n) % n]).map((c) => (c.still || fetchShade(c.id), glbOf(c)));
+  const order = [1, -1, 2, 3].slice(0, light ? 1 : 4).map((d) => cars[(carIndex + d + n) % n]).map((c) => (c.still || fetchShade(c.id), glbOf(c)));
   warmCars(mv, [...new Set(order)], quiet);
 }
 mv.addEventListener('progress', (e) => {
@@ -390,7 +430,7 @@ mv.addEventListener('progress', (e) => {
   if (firstLoad) introBar.style.transform = `scaleX(${0.1 + p * 0.85})`;
   $('#carLoading span').style.transform = `scaleX(${p})`;
 });
-mv.addEventListener('error', () => { busy = false; unlock('load'); endIntro(); $('#carLoading').classList.remove('on'); });
+mv.addEventListener('error', () => { busy = false; pending = null; unlock('load'); endIntro(); $('#carLoading').classList.remove('on'); });
 mv.addEventListener('camera-change', (e) => {
   if (e.detail.source !== 'user-interaction') return;
   document.body.classList.add('touched');
@@ -417,50 +457,59 @@ $('.stage').addEventListener('wheel', (e) => {
   e.preventDefault();
   zoomBy(e.deltaY > 0 ? 1.08 : 0.93);
 }, { passive: false });
-// Drag with the mouse anywhere in the showroom, on the car, the background or the texts: left/right spins the car,
-// up/down slides the page (like a finger on a phone). A press without moving, next to a door, opens that door.
+// Drag with the mouse anywhere in the showroom, on the car, the background or the texts. One hold does both at once:
+// left/right spins the car, up/down slides the page (like a finger on a phone). In the cabin, and in the close-ups,
+// a drag looks around in every direction. A press without moving, next to a door, opens that door.
+const inCabin = () => ride && rideP > 0.02;
 let drag = null;
 {
-  const stage = $('.stage');
-  stage.addEventListener('pointerdown', (e) => {
+  const PULL = 26; // how far up or down the hand goes before the page comes along, so a spin does not shake it
+  $('.stage').addEventListener('pointerdown', (e) => {
     drag = null;
     if (e.pointerType !== 'mouse' || e.button !== 0 || e.target.closest?.('button, a, input, select, textarea, .pt-bar')) return;
-    // own: model-viewer is not following this press (it began beside the car's frame, or while something was still moving)
-    const native = !locks.size;
     if (locks.size === 1 && locks.has('glide')) unlock('glide'); // the car is only settling: the hand takes over
-    drag = { x: e.clientX, y: e.clientY, mode: '', own: e.target !== mv || !native, orbit: null, near: locks.size ? null : nearDot };
-    if (!native) e.stopPropagation(); // or both would turn the car
+    drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, on: false, page: false, orbit: null, near: locks.size ? null : nearDot };
+    e.stopPropagation(); // the same hand for every car: model-viewer does not see the mouse
+    e.preventDefault(); // no text selection, no dragged pictures
+    document.activeElement?.blur?.();
   }, true);
   addEventListener('pointermove', (e) => {
     if (!drag || e.pointerType !== 'mouse') return;
     if (!(e.buttons & 1)) { end(); return; }
-    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-    if (!drag.mode) {
-      if (Math.hypot(dx, dy) < 6) return;
-      const inCar = ride && rideP > 0.02; // inside the car a drag looks around
-      drag.mode = Math.abs(dy) > Math.abs(dx) * 1.2 && !inCar && !document.fullscreenElement ? 'page' : 'car';
-      document.body.classList.add(drag.mode === 'page' ? 'page-drag' : 'car-drag');
+    if (!drag.on) {
+      if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 5) return;
+      drag.on = true;
+      document.body.classList.add('car-drag');
       setNear(null);
     }
-    if (locks.size === 1 && locks.has('glide')) { unlock('glide'); drag.own = true; }
-    if (locks.size) { drag.own = true; drag.orbit = null; } // wait for the film or the new car, then carry on
-    else if (drag.mode === 'page') scrollBy({ top: -dy, behavior: 'instant' });
-    else if (drag.own) {
-      stopTour();
-      const o = (drag.orbit ||= mv.getCameraOrbit()), k = (2 * Math.PI * 1.25) / mv.clientHeight;
-      o.theta -= dx * k;
-      o.phi = Math.min(1.6, Math.max(0.62, o.phi - dy * k));
-      mv.cameraOrbit = `${o.theta}rad ${o.phi}rad ${o.radius}m`;
-      document.body.classList.add('touched');
-    }
-    if (drag.mode === 'page') e.stopPropagation(); // the car stays still while the page slides
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     drag.x = e.clientX; drag.y = e.clientY;
+    if (locks.size === 1 && locks.has('glide')) unlock('glide');
+    if (locks.size) { drag.orbit = null; drag.y0 = e.clientY; drag.page = false; return; } // wait for the film or the new car, then carry on
+    const cabin = inCabin(), close = cabin || pointsOn || inside;
+    let tilt = dy;
+    if (!close && !document.fullscreenElement) {
+      if (!drag.page && Math.abs(e.clientY - drag.y0) > PULL) drag.page = true;
+      tilt = 0;
+      if (drag.page) {
+        if (dy < 0 || scrollY > 0) scrollBy({ top: -dy, behavior: 'instant' });
+        else tilt = dy; // the page is at its top already: the car tilts instead
+      }
+    }
+    if (drag.cabin !== cabin) { drag.cabin = cabin; drag.orbit = null; }
+    if (!dx && !tilt) return;
+    stopTour();
+    const o = (drag.orbit ||= mv.getCameraOrbit()), k = (2 * Math.PI * (close && !(pointsOn && !spots()[pointAt]?.in) ? 0.6 : 1.25)) / mv.clientHeight;
+    o.theta -= dx * k;
+    o.phi = close ? Math.min(2.5, Math.max(0.4, o.phi - tilt * k)) : Math.min(1.6, Math.max(0.62, o.phi - tilt * k));
+    mv.cameraOrbit = `${o.theta}rad ${o.phi}rad ${o.radius}m`;
+    document.body.classList.add('touched');
   }, true);
-  const end = () => { drag = null; document.body.classList.remove('page-drag', 'car-drag'); };
+  const end = () => { drag = null; document.body.classList.remove('car-drag'); };
   addEventListener('pointerup', (e) => {
     const d = drag;
     end();
-    if (d?.near && !d.mode && e.button === 0) pressNear(d.near);
+    if (d?.near && !d.on && e.button === 0) pressNear(d.near);
   }, true);
   addEventListener('pointercancel', end);
 }
@@ -487,7 +536,7 @@ function lookAtPart(key) {
     : key === 'trunk' ? { x: -n.x + l.x * 0.7, z: -n.z + l.z * 0.7 }
     : { x: l.x + n.x * 0.6, z: l.z + n.z * 0.6 };
   const r = mv.getCameraOrbit().radius;
-  mv.cameraTarget = 'auto auto auto';
+  mv.cameraTarget = restTarget();
   mv.cameraOrbit = `${thetaOf(dir)}deg ${key === 'doors' ? 76 : 62}deg ${r}m`;
 }
 partBtns.forEach((b) => b.addEventListener('click', () => {
@@ -545,7 +594,7 @@ function setNear(d) {
 }
 $('.stage').addEventListener('pointermove', (e) => {
   cur.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
-  if (e.pointerType !== 'mouse' || locks.size || pointsOn || drag?.mode) { setNear(null); return; }
+  if (e.pointerType !== 'mouse' || locks.size || pointsOn || drag?.on) { setNear(null); return; }
   if (ride) { setNear(seated() ? nearestSeat(e) : null); return; }
   let best = null, bestD = 70;
   for (const d of dots) {
@@ -618,7 +667,15 @@ const FILM_IN = 4600, FILM_OUT = 3000;
 let ride = null; // { keys, doors }: the curve of this ride
 let rideP = 0; // where on the curve the camera is: 0 = outside, 1 = in the seat
 let film = 0; // running animation frame id
-let rideDone = false;
+const seen = new Set(); // cars whose film has played: it runs once per car, after that the page simply slides
+// the showroom is taller than the screen only while its film is still to come; afterwards that extra length goes away
+function fitShowroom() {
+  const open = rideOK() && (!!ride || !seen.has(car.id));
+  if (rideWrap.classList.contains('flat') === !open) return;
+  const before = rideWrap.getBoundingClientRect().height, below = scrollY - rideTop() > 2;
+  rideWrap.classList.toggle('flat', !open);
+  if (below) scrollBy({ top: rideWrap.getBoundingClientRect().height - before, behavior: 'instant' }); // what is on screen stays put
+}
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const DOORS = ['FL', 'FR', 'RL', 'RR'];
 
@@ -702,6 +759,7 @@ function setRide(p, off, w) {
 }
 function playFilm(to) {
   cancelAnimationFrame(film);
+  seen.add(car.id);
   if (!ride) { if (!to) return; startRide(); }
   lock('ride');
   holdY = rideTop() + rideSpan() / 2; // the showroom is pinned here, so this does not show on screen
@@ -717,7 +775,7 @@ function playFilm(to) {
     if (t < 1) { film = requestAnimationFrame(step); return; }
     film = 0;
     if (to) unlock('ride');
-    else { endRide(); scrollTo({ top: 0, behavior: 'instant' }); }
+    else { endRide(); scrollTo({ top: 0, behavior: 'instant' }); fitShowroom(); }
   };
   film = requestAnimationFrame(step);
 }
@@ -736,7 +794,7 @@ function endRide() {
   setTimeout(() => { if (!ride && !inside && !tour && !pointsOn) normalLimits(); }, 900);
 }
 let holdY = 0, skipRide = 0;
-if (import.meta.env.DEV) window.__film = { start: startRide, set: setRide, end: endRide, show: showCar, paint }; // for checking every car
+if (import.meta.env.DEV) window.__film = { start: startRide, set: setRide, end: endRide, show: showCar, paint, parts: () => parts }; // for checking every car
 const rideTop = () => scrollY + rideWrap.getBoundingClientRect().top;
 const rideSpan = () => rideWrap.getBoundingClientRect().height - innerHeight; // on-screen pixels, so page zoom does not matter
 function onScroll() {
@@ -744,16 +802,18 @@ function onScroll() {
   const span = rideSpan(), y = scrollY - rideTop();
   if (span <= 0) return;
   if (film) { if (Math.abs(scrollY - holdY) > 1) scrollTo({ top: holdY, behavior: 'instant' }); return; } // the page waits for the film
-  if (y < 2) { rideDone = false; if (ride) playFilm(0); return; }
-  // scrolled on past the showroom: put the car back exactly as it was; the film can play again from the top
-  if (y > span + innerHeight * 0.2) { if (ride) endRide(); rideDone = true; return; }
-  if (performance.now() < skipRide) { rideDone = true; return; }
-  if (rideDone || y > span) return;
-  if (!ride) playFilm(1);
-  else if (y < span * 0.3) playFilm(0);
+  if (y < 2) { if (ride) playFilm(0); else fitShowroom(); return; }
+  // scrolled on past the showroom: put the car back exactly as it was
+  if (y > span + innerHeight * 0.2) { if (ride) { endRide(); fitShowroom(); } return; }
+  if (performance.now() < skipRide || y > span) return;
+  if (!ride) { if (!seen.has(car.id) && !away) playFilm(1); } // first time down: into the car
+  else if (y < span * 0.3) playFilm(0); // back up: out again
 }
+// coming back up from further down the page never starts the film: only a slide down from the top does
+let away = false;
+addEventListener('scroll', () => { const y = scrollY - rideTop(); if (y > rideSpan() + 2) away = true; else if (y < 2) away = false; }, { passive: true });
 // a link in the menu goes straight to its section, without the film
-document.addEventListener('click', (e) => { if (e.target.closest('a[href^="#"]')) { skipRide = performance.now() + 1600; rideDone = true; } });
+document.addEventListener('click', (e) => { if (e.target.closest('a[href^="#"]')) { skipRide = performance.now() + 1600; away = true; } });
 addEventListener('wheel', (e) => { if (film && !e.ctrlKey) e.preventDefault(); }, { passive: false });
 addEventListener('scroll', () => requestAnimationFrame(onScroll), { passive: true });
 
@@ -859,7 +919,7 @@ function setEngine(on, quick = false) {
   const engineBtn = $('#engineBtn'); // may run before the line above, while the first car loads
   const wasOn = engineBtn.getAttribute('aria-pressed') === 'true';
   engineBtn.setAttribute('aria-pressed', String(on));
-  engineBtn.querySelector('span').textContent = on ? 'Stop engine' : 'Start engine';
+  engineBtn.querySelector('span').innerHTML = on ? 'Stop<i> engine</i>' : 'Start<i> engine</i>';
   if (document.body.classList.contains('engine-on') !== on) { // the page fades to black, or back to white
     document.body.classList.add('fading');
     clearTimeout(fadeTimer);
@@ -868,12 +928,13 @@ function setEngine(on, quick = false) {
   }
   document.body.classList.toggle('engine-on', on);
   if (on) {
-    lightsOn(mv, parts);
+    lightsOn(mv, parts, car.id);
   } else {
     if (wasOn) lightsOff(mv, quick);
   }
 }
 engineBtn.addEventListener('click', () => setEngine(engineBtn.getAttribute('aria-pressed') !== 'true'));
+$('.tools').addEventListener('click', (e) => { if (e.target.closest('.tool')) navigator.vibrate?.(12); }); // a light tick under the finger (Android)
 document.addEventListener('visibilitychange', () => { if (document.hidden) setEngine(false); });
 
 $('#carPrev').addEventListener('click', (e) => showCar(carIndex - 1, { from: e.currentTarget }));
@@ -935,10 +996,10 @@ for (const b of brandList) {
         { value: money(c.price), label: 'From' },
         { value: spec('drive').value, label: 'Drive', restOnly: true },
       ],
-      scenes: SHOTS.map((t, i) => ({ src: `/cards/${c.id}-${i}.webp?v=3`, alt: `${c.make} ${c.model}, ${t}` })),
+      scenes: SHOTS.map((t, i) => ({ src: `/cards/${c.id}-${i}.webp?v=5`, alt: `${c.make} ${c.model}, ${t}` })),
       resumeLabel: 'View in 3D',
       onResume: () => showCar(cars.indexOf(c), { scroll: true }),
-      onWarm: () => { if (!net?.saveData) fetchCar(mv, glbOf(c)); },
+      onWarm: () => { if (!net?.saveData && !small) fetchCar(mv, glbOf(c)); },
     }));
   }
   $('#brands').append(sec);
@@ -950,29 +1011,6 @@ $('#chips').addEventListener('click', (e) => {
   document.querySelectorAll('.brand').forEach((sec) => { sec.hidden = !!b.dataset.brand && sec.dataset.brand !== b.dataset.brand; });
 });
 
-/* ---------- test drive form (demo: nothing is sent) ---------- */
-$('#fCar').innerHTML = cars.map((c) => `<option value="${c.id}">${esc(c.make)} ${esc(c.model)} (${c.year})</option>`).join('');
-const day = $('#fDay');
-const today = new Date();
-const iso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
-day.min = iso(new Date(today.getTime() + 864e5));
-day.value = day.min;
-$('#slots').innerHTML = ['10:00', '11:30', '13:00', '14:30', '16:00', '17:30', '19:00']
-  .map((t, i) => `<label class="slot"><input type="radio" name="time" value="${t}"${i === 1 ? ' checked' : ''} /><span>${t}</span></label>`).join('');
-$('#driveForm').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const f = e.target;
-  const bad = [...f.querySelectorAll('[required]')].find((el) => !el.value.trim());
-  f.querySelectorAll('[aria-invalid]').forEach((el) => el.removeAttribute('aria-invalid'));
-  const note = $('#formNote');
-  if (bad) { bad.setAttribute('aria-invalid', 'true'); bad.focus(); note.textContent = 'Please fill in every field.'; note.className = 'form-note err'; return; }
-  const c = cars.find((x) => x.id === f.car.value);
-  const when = new Date(f.day.value + 'T00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-  note.textContent = `Done, ${f.name.value.trim().split(' ')[0]}! The ${c.make} ${c.model} is yours on ${when} at ${f.time.value}. (Demo: nothing was sent.)`;
-  note.className = 'form-note ok';
-  f.classList.add('sent');
-});
-$('#fCar').addEventListener('change', (e) => showCar(cars.findIndex((c) => c.id === e.target.value)));
 
 /* ---------- sliding dark pill in the top menu ---------- */
 const pills = $('#pills');

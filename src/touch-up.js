@@ -1,5 +1,5 @@
 // Small repairs to single parts that the models came with unfinished.
-import { BufferAttribute, CanvasTexture, Color, MeshStandardMaterial, SRGBColorSpace, Vector3 } from 'three';
+import { BufferAttribute, CanvasTexture, Color, CylinderGeometry, Mesh, MeshStandardMaterial, SRGBColorSpace, Vector3 } from 'three';
 import { inner } from './night.js';
 
 let dash = null;
@@ -45,7 +45,64 @@ function shown(o) { // the colour a part takes from its palette picture
   return [...g.getImageData(0, 0, 1, 1).data];
 }
 const rubber = () => new MeshStandardMaterial({ color: 0x1c1c1e, roughness: 0.85, metalness: 0 });
+// the Range Rover Sport came with a bare dashboard: its two screens and the climate strip are drawn here
+const panels = {};
+function panel(name, w, h, draw) {
+  if (panels[name]) return panels[name];
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#07080b'; g.fillRect(0, 0, w, h);
+  draw(g, w, h);
+  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8;
+  return (panels[name] = t);
+}
+const mapView = (g, w, h) => {
+  const bg = g.createLinearGradient(0, 0, w, h); bg.addColorStop(0, '#16202b'); bg.addColorStop(1, '#0a0e14');
+  g.fillStyle = bg; g.beginPath(); g.roundRect(90, 70, 560, h - 110, 22); g.fill();
+  g.save(); g.clip(); g.strokeStyle = '#2b3948'; g.lineWidth = 9;
+  for (const [a, b, c, d] of [[60, 160, 700, 250], [60, 420, 700, 330], [210, 40, 300, 600], [470, 40, 420, 600], [60, 300, 700, 520]]) { g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke(); }
+  g.strokeStyle = '#4aa3ff'; g.lineWidth = 12; g.beginPath(); g.moveTo(440, 600); g.lineTo(452, 372); g.lineTo(275, 400); g.lineTo(240, 190); g.stroke();
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(452, 372, 15, 0, 7); g.fill(); g.restore();
+  for (const [y, a, b] of [[70, 'Meridian 3D', 'Now playing'], [70 + (h - 94) / 2, '21\u00b0  Auto', 'Climate']]) {
+    g.fillStyle = '#151a22'; g.beginPath(); g.roundRect(672, y, w - 712, (h - 126) / 2, 22); g.fill();
+    g.fillStyle = '#eef2f7'; g.font = '600 38px Inter, Arial'; g.fillText(a, 672 + (w - 712) / 2, y + (h - 126) / 4 + 14);
+    g.fillStyle = '#8e98a6'; g.font = '500 24px Inter, Arial'; g.fillText(b, 672 + (w - 712) / 2, y + (h - 126) / 4 - 34);
+  }
+  g.fillStyle = '#dfe5ec'; g.font = '600 26px Inter, Arial'; g.fillText('12:30', 140, 38); g.fillText('21 \u00b0C', w - 100, 38);
+  g.fillStyle = '#6c7686'; for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(44, 120 + i * 88, 13, 0, 7); g.fill(); }
+};
+const dials = (g, w, h) => {
+  for (const [x, v, u] of [[w * 0.2, '0', 'km/h'], [w * 0.8, 'P', 'x1000 rpm']]) {
+    g.lineWidth = 6; g.strokeStyle = '#39414e'; g.beginPath(); g.arc(x, h / 2, h * 0.38, Math.PI * 0.75, Math.PI * 2.25); g.stroke();
+    g.lineWidth = 4; g.strokeStyle = '#dfe5ec'; for (let i = 0; i <= 16; i++) { const a = Math.PI * (0.75 + (1.5 * i) / 16), r = h * 0.35; g.beginPath(); g.moveTo(x + Math.cos(a) * r, h / 2 + Math.sin(a) * r); g.lineTo(x + Math.cos(a) * (r - (i % 2 ? 12 : 22)), h / 2 + Math.sin(a) * (r - (i % 2 ? 12 : 22))); g.stroke(); }
+    g.fillStyle = '#fff'; g.font = '600 92px Inter, Arial'; g.fillText(v, x, h / 2); g.fillStyle = '#8e98a6'; g.font = '500 25px Inter, Arial'; g.fillText(u, x, h * 0.72);
+  }
+  g.fillStyle = '#dfe5ec'; g.font = '600 34px Inter, Arial'; g.fillText('RANGE ROVER', w / 2, h * 0.36); g.fillStyle = '#4aa3ff'; g.fillRect(w / 2 - 70, h * 0.5, 140, 5); g.fillStyle = '#8e98a6'; g.font = '500 28px Inter, Arial'; g.fillText('Comfort  \u00b7  530 hp', w / 2, h * 0.66);
+};
+const climate = (g, w, h) => { for (const x of [0.14, 0.86]) { g.strokeStyle = '#aab2bf'; g.lineWidth = 6; g.beginPath(); g.arc(w * x, h / 2, h * 0.36, 0, 7); g.stroke(); g.fillStyle = '#eef2f7'; g.font = '600 44px Inter, Arial'; g.fillText('21\u00b0', w * x, h / 2); } g.fillStyle = '#8e98a6'; g.font = '600 30px Inter, Arial'; ['AUTO', 'MAX', 'A/C', 'SYNC'].forEach((s, i) => g.fillText(s, w * (0.32 + i * 0.12), h / 2)); };
+function screen(root, holder, map, w, h, at, tilt, bend) { // a slightly bent sheet of glass facing the seats
+  const a = w / bend, geo = new CylinderGeometry(bend, bend, h, 24, 1, true, -a / 2, a); // seen from inside the bend
+  geo.translate(0, 0, -bend);
+  const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
+  const m = new Mesh(geo, new MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.85, roughness: 0.18, metalness: 0, side: 1 }));
+  m.name = 'screen'; m.position.set(...at); m.rotation.x = tilt; m.userData.noHit = true;
+  root.add(m); m.updateMatrixWorld(true); holder?.attach(m);
+}
 const FIXES = {
+  rrsport(root) {
+    if (root.getObjectByName('screen')) return;
+    let body = null; root.traverse((o) => { if (!body && o.isMesh && /Black2_b$/.test(o.name)) body = o; });
+    screen(root, body, panel('map', 1200, 620, mapView), 0.33, 0.17, [0, 1.09, 0.5], 0.28, 0.9);
+    screen(root, body, panel('dials', 1200, 430, dials), 0.31, 0.11, [0.375, 1.135, 0.56], 0.2, 1.4);
+    screen(root, body, panel('climate', 1000, 170, climate), 0.27, 0.046, [0, 0.965, 0.455], 0.4, 1.6);
+  },
+  xb7(root) { // seats and dashboard shone like wet paint: soft dark leather instead
+    root.traverse((o) => {
+      const m = o.material;
+      if (!o.isMesh || m.name !== 'leather_paintable') return;
+      Object.assign(m, { roughness: 0.62, metalness: 0, clearcoat: 0, roughnessMap: null, metalnessMap: null, needsUpdate: true });
+      m.color.setScalar(1.8);
+    });
+  },
   cayman(root) { // grey tyres
     root.traverse((o) => { if (o.isMesh && /^Tyre (Rim )?Texture$/.test(o.material.name)) o.material.color.set(/Rim/.test(o.material.name) ? 0x1d1d1f : 0x6e6e72); });
   },
