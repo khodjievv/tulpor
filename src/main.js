@@ -242,7 +242,7 @@ function seatPoints() {
   return [
     { key: 'driver', eye: at(0.02 + back, 0.17) },
     { key: 'passenger', eye: at(0.02 + back, -0.17) },
-    ...(+car.specs[0].value > 2 ? [{ key: 'rearL', eye: at(-0.24, 0.18) }, { key: 'rearR', eye: at(-0.24, -0.18) }] : []),
+    ...(+car.specs[0].value > 2 ? [{ key: 'rearL', eye: at(-0.2, 0.18) }, { key: 'rearR', eye: at(-0.2, -0.18) }] : []),
   ].map((q) => ({ ...q, head: { ...q.eye, y: eyeY - size.y * 0.1 } }));
 }
 // a camera distance that is "inside" whatever units the model uses (some cars are in centimetres)
@@ -259,7 +259,7 @@ function normalLimits() {
   mv.maxCameraOrbit = LIMITS.max;
 }
 function stopTour() {
-  if (tour) cancelAnimationFrame(tour);
+  if (tour) { cancelAnimationFrame(tour); document.body.classList.remove('in-car'); }
   tour = null;
   document.body.classList.remove('touring');
   unlock('tour');
@@ -294,6 +294,7 @@ function playTour(ms = 6500) {
     const t = Math.min(1, (now - t0) / ms);
     const turn = ease(t); // one full turn round the car, starting from looking out of the windscreen
     const out = ease(Math.min(1, Math.max(0, (t - 0.18) / 0.72))); // stay inside a moment, then pull out
+    document.body.classList.toggle('in-car', out < 0.93); // the page's text only belongs outside the car
     const r = tiny() * (end.r / tiny()) ** out;
     mv.cameraTarget = `${lerp(cab.x, end.x, out)}m ${lerp(cab.y, end.y, out)}m ${lerp(cab.z, end.z, out)}m`;
     mv.cameraOrbit = `${startTheta + sweep * turn}deg ${lerp(88, end.phi, out)}deg ${r}m`;
@@ -1037,7 +1038,7 @@ document.fonts?.ready.then(moveGlider);
 /* ---------- reveal on scroll ---------- */
 const reveal = new IntersectionObserver((entries) => {
   for (const en of entries) if (en.isIntersecting) { en.target.classList.add('seen'); reveal.unobserve(en.target); }
-}, { threshold: 0.15 });
+}, { rootMargin: '0px 0px -15% 0px' }); // not a share of the section: the collection is far taller than a phone, so 15% of it never fits
 function watchReveals() { document.querySelectorAll('.bottom, .collection, .drive').forEach((el) => reveal.observe(el)); }
 
 watchReveals();
